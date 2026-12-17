@@ -109,10 +109,15 @@ function scaleText(text, portions) {
 /* ---------- Génération du menu ---------- */
 function rng(seed) { let s = seed >>> 0 || 1; return () => { s ^= s << 13; s >>>= 0; s ^= s >> 17; s ^= s << 5; s >>>= 0; return s / 4294967296; }; }
 function inSeason(recipe, date) {
-  if (!recipe.s) return true;
-  const m = date.getMonth(); // 0 = janvier
-  const hiver = m <= 2 || m >= 9;
-  return recipe.s === 'h' ? hiver : !hiver;
+  if (!recipe.m) return true;
+  return recipe.m.includes(date.getMonth() + 1);
+}
+
+/* Recettes nouvelles : ni dans le menu en cours, ni déjà cuisinées ou écartées (historique) */
+function isNew(recipe, history, plan) {
+  if (history && history[recipe.id]) return false;
+  if (plan) for (const d of plan.days) for (const s of ['l', 'd']) if (d[s].kind === 'recipe' && d[s].id === recipe.id) return false;
+  return true;
 }
 
 function weekdayLunchEaters(profile) {
@@ -166,7 +171,8 @@ function meatDays(days, rand) {
   return res;
 }
 
-function generatePlan(profile, startISO, seed) {
+function generatePlan(profile, startISO, seed, history) {
+  history = history || {};
   seed = seed || Math.floor(Math.random() * 1e9);
   const rand = rng(seed);
   const start = parseISO(startISO);
@@ -181,17 +187,26 @@ function generatePlan(profile, startISO, seed) {
   let cyc = Math.floor(rand() * nonMeatCycle.length);
 
   function pick(t, wantP, date, avoidP) {
-    let pool = compatible.filter(r => r.t === t);
-    const byP = p => pool.filter(r => (p === 'nonviande' ? r.p !== 'viande' : r.p === p));
-    let cands = byP(wantP).filter(r => !used.has(r.id));
-    if (!cands.length && wantP !== 'nonviande' && wantP !== 'viande') cands = byP('nonviande').filter(r => !used.has(r.id));
-    if (!cands.length) cands = byP(wantP === 'viande' ? 'viande' : 'nonviande');
-    if (!cands.length) cands = pool;
+    const pool = compatible.filter(r => r.t === t);
+    const okP = (r, p) => (p === 'nonviande' ? r.p !== 'viande' : r.p === p);
+    const fresh = r => !used.has(r.id) && !history[r.id];
+    const season = r => inSeason(r, date);
+    // Du plus exigeant au plus souple : nouveauté + saison + type de protéine d'abord
+    const tiers = [
+      r => fresh(r) && season(r) && okP(r, wantP),
+      r => fresh(r) && season(r) && okP(r, wantP === 'viande' ? 'viande' : 'nonviande'),
+      r => !used.has(r.id) && season(r) && okP(r, wantP === 'viande' ? 'viande' : 'nonviande'),
+      r => !used.has(r.id) && okP(r, wantP === 'viande' ? 'viande' : 'nonviande'),
+      () => true
+    ];
+    let cands = [];
+    for (const f of tiers) { cands = pool.filter(f); if (cands.length) break; }
     if (!cands.length) return null;
     let best = null, bestScore = -1e9;
     for (const r of cands) {
       let s = rand();
       if (used.has(r.id)) s -= 3 * used.get(r.id);
+      if (history[r.id]) s -= 2 + 3 / (1 + Math.max(0, parseISO(startISO) - parseISO(history[r.id])) / 864e5 / 30);   // plus c'est récent, plus on évite
       if (usedFam.has(r.fam)) s -= 1.2 * usedFam.get(r.fam);
       const fec = r.fec.split(',')[0].trim();
       if (lastFec.includes(fec)) s -= 0.7;
@@ -304,5 +319,5 @@ function balance(plan) {
 }
 
 if (typeof module !== 'undefined') {
-  module.exports = { generatePlan, portionsFor, shoppingList, adaptedIngredients, isCompatible, fmtQty, scaleText, balance, parseISO, toISO, addDays, nextMonday, dateLongue, householdSize, slotLabel };
+  module.exports = { inSeason, isNew, generatePlan, portionsFor, shoppingList, adaptedIngredients, isCompatible, fmtQty, scaleText, balance, parseISO, toISO, addDays, nextMonday, dateLongue, householdSize, slotLabel };
 }

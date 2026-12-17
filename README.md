@@ -15,7 +15,12 @@ Application de menus familiaux, utilisable sur ordinateur et sur Android (instal
 4. **La liste de courses**, classée par rayon, en 2 courses (jours 1 à 7, puis 8 à 15), avec cases à cocher.
 5. **Export Word (.docx)** et **impression** du menu, des recettes et des listes de courses.
 
-Chaque repas peut être changé d'un geste (bouton ⇄) : la liste de courses se recalcule toute seule.
+Chaque repas peut être changé d'un geste (bouton ⇄) : l'application ne propose alors **que des recettes nouvelles et de saison**, jamais déjà proposées, et la liste de courses se recalcule toute seule.
+
+## Catalogue de recettes
+- **569 recettes familiales** : 55 recettes écrites une à une, et plus de 500 recettes de saison assemblées à partir de modèles éprouvés (curry doux, sauté, gratin, velouté, frittata, poisson au four, plaque au four, quiche, mijoté, parmentier, lasagnes, rôti, couscous, salades, wraps, bowls…) et des légumes du mois.
+- **Nouveautés à chaque menu** : un historique mémorise les plats déjà proposés ou écartés ; ils ne reviennent pas tant qu'il reste des nouveautés de saison (simulation : aucun plat répété pendant au moins 4 mois de menus successifs).
+- **Versions Cookeo et air fryer** pour plus de 200 recettes, affichées automatiquement si vous avez l'appareil. Les temps sont indicatifs : vérifiez la notice de votre modèle.
 
 ## Utiliser l'application
 - **Ordinateur** : ouvrir `index.html` via le site publié (GitHub Pages), puis cliquer sur l'icône « Installer » dans la barre d'adresse de Chrome ou Edge.
@@ -26,7 +31,8 @@ Les données restent sur l'appareil (stockage local du navigateur) ; rien n'est 
 ## Organisation des fichiers
 - `index.html` : la page de l'application
 - `css/style.css` : l'apparence
-- `js/data.js` : les recettes (55), les ingrédients, le matériel et les allergies — c'est ici qu'on ajoute des recettes
+- `js/data.js` : les 55 recettes écrites à la main, les ingrédients, le matériel et les allergies
+- `js/catalog.js` : le catalogue de recettes de saison (modèles × légumes du mois), avec versions Cookeo et air fryer
 - `js/planner.js` : les règles des menus, les portions et la liste de courses
 - `js/docx.js` : la création des fichiers Word
 - `js/app.js` : les écrans

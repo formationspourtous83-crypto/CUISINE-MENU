@@ -19,7 +19,8 @@ const MATERIEL = [
   ['four', 'Four', '🔥'],
   ['microondes', 'Micro-ondes', '📻'],
   ['airfryer', 'Air fryer', '💨'],
-  ['mixeur', 'Mixeur / blender', '🌀']
+  ['mixeur', 'Mixeur / blender', '🌀'],
+  ['cookeo', 'Cookeo / multicuiseur', '🥘']
 ];
 
 const ALLERGIES = [
@@ -315,7 +316,7 @@ const RECETTES = [
       'Servez chaque papillote avec les pommes de terre.'],
     k: 'Chacun ouvre sa papillote : effet surprise garanti.' },
 
-  { id: 's15', n: 'Pâtes au thon, tomate et courgettes', t: 'soir', p: 'poisson', prep: 10, cuis: 15, eq: [['plaques']], s: 'e',
+  { id: 's15', n: 'Pâtes au thon, tomate et courgettes', t: 'soir', p: 'poisson', prep: 10, cuis: 15, eq: [['plaques']], m: [6, 7, 8, 9],
     leg: 'Courgettes, tomate', fec: 'Pâtes', fam: 'thonpates',
     i: [['pâtes (penne, coquillettes…)', 600, 'g'], ['thon au naturel (conserve)', 400, 'g'], ['courgette', 600, 'g'], ['coulis de tomate', 500, 'ml'], ['oignon', 1, 'p'], ["huile d'olive", 2, 'cs'], ['herbes de Provence', 1, 'cc'], ['emmental râpé', 80, 'g'], ['sel, poivre', 1, 'pincee']],
     e: ['Faites cuire les pâtes dans l\'eau bouillante salée.',
@@ -374,7 +375,7 @@ const RECETTES = [
       'Pendant la cuisson, râpez les carottes et lavez la salade. Assaisonnez avec vinaigre, moutarde et un peu d\'huile.',
       'Servez la tortilla coupée en parts avec les crudités.'] },
 
-  { id: 's21', n: 'Quiche aux poireaux et à l\'emmental, salade verte', t: 'soir', p: 'oeuf', prep: 15, cuis: 35, eq: [['four'], ['plaques']], s: 'h',
+  { id: 's21', n: 'Quiche aux poireaux et à l\'emmental, salade verte', t: 'soir', p: 'oeuf', prep: 15, cuis: 35, eq: [['four'], ['plaques']], m: [9, 10, 11, 12, 1, 2, 3],
     leg: 'Poireaux, salade', fec: 'Pâte brisée', fam: 'quiche',
     i: [['pâte brisée', 2, 'p'], ['poireau', 4, 'p'], ['œufs', 6, 'p'], ['crème fraîche légère', 300, 'ml'], ['lait demi-écrémé', 200, 'ml'], ['emmental râpé', 150, 'g'], ['beurre', 20, 'g'], ['salade verte', 1, 'p'], ['muscade', 1, 'pincee'], ['sel, poivre', 1, 'pincee']],
     e: ['Préchauffez le four à 190 °C. Déroulez les pâtes dans les moules avec leur papier.',
@@ -422,7 +423,7 @@ const RECETTES = [
       'Versez la sauce sur les gnocchis, ajoutez la mozzarella en morceaux.',
       'Couvrez 2 min pour que la mozzarella fonde, puis servez.'] },
 
-  { id: 's26', n: 'Velouté de potiron et tartines gratinées au fromage', t: 'soir', p: 'vege', prep: 15, cuis: 25, eq: [['plaques'], ['mixeur']], s: 'h',
+  { id: 's26', n: 'Velouté de potiron et tartines gratinées au fromage', t: 'soir', p: 'vege', prep: 15, cuis: 25, eq: [['plaques'], ['mixeur']], m: [9, 10, 11, 12, 1, 2, 3],
     leg: 'Potiron', fec: 'Pommes de terre, pain', fam: 'soupe',
     i: [['potiron', 1500, 'g'], ['pomme de terre', 400, 'g'], ['oignon', 1, 'p'], ['bouillon de légumes (cube)', 1, 'p'], ['crème fraîche légère', 100, 'ml'], ['baguette', 2, 'p'], ['emmental râpé', 150, 'g'], ['sel, poivre', 1, 'pincee']],
     e: ['Épluchez le potiron et les pommes de terre, coupez-les en cubes. Émincez l\'oignon.',
@@ -605,7 +606,7 @@ const RECETTES = [
       'Pendant ce temps, mélangez fromage blanc, ciboulette ciselée, sel et poivre. Râpez les carottes.',
       'Ouvrez les pommes de terre, garnissez de fromage blanc et de thon. Servez avec les crudités.'] },
 
-  { id: 'm14', n: 'Soupe express aux vermicelles et légumes, tartines au fromage', t: 'midi', p: 'vege', prep: 5, cuis: 10, eq: [['plaques']], s: 'h',
+  { id: 'm14', n: 'Soupe express aux vermicelles et légumes, tartines au fromage', t: 'midi', p: 'vege', prep: 5, cuis: 10, eq: [['plaques']], m: [9, 10, 11, 12, 1, 2, 3],
     leg: 'Carottes, poireau, petits pois', fec: 'Vermicelles, pain', fam: 'soupe',
     i: [['vermicelles', 200, 'g'], ['carotte', 300, 'g'], ['poireau', 1, 'p'], ['petits pois surgelés', 200, 'g'], ['bouillon de légumes (cube)', 2, 'p'], ['baguette', 1, 'p'], ['emmental râpé', 100, 'g']],
     e: ['Faites bouillir {1500 ml} d\'eau avec les cubes de bouillon.',
@@ -677,7 +678,7 @@ const RECETTES = [
       'Enfournez 20 min jusqu\'à ce que le dessus soit doré. Servez avec la salade.'],
     k: 'La purée aux carottes est orange et douce : les enfants la reconnaissent et l\'aiment.' },
 
-  { id: 'd07', n: 'Lasagnes végétariennes butternut, épinards et ricotta', t: 'dim', p: 'vege', prep: 30, cuis: 40, eq: [['four'], ['plaques']], s: 'h',
+  { id: 'd07', n: 'Lasagnes végétariennes butternut, épinards et ricotta', t: 'dim', p: 'vege', prep: 30, cuis: 40, eq: [['four'], ['plaques']], m: [9, 10, 11, 12, 1, 2, 3],
     leg: 'Butternut, épinards, tomate', fec: 'Pâtes', fam: 'lasagne',
     i: [['courge butternut', 1200, 'g'], ['épinards hachés surgelés', 500, 'g'], ['ricotta', 500, 'g'], ['mozzarella (boule)', 2, 'p'], ['feuilles de lasagne', 300, 'g'], ['coulis de tomate', 700, 'ml'], ['parmesan', 60, 'g'], ['muscade', 1, 'pincee'], ["huile d'olive", 2, 'cs'], ['sel, poivre', 1, 'pincee']],
     e: ['Épluchez la butternut, coupez-la en petits cubes et faites-la cuire 15 min dans une sauteuse avec l\'huile et un fond d\'eau, à couvert.',
