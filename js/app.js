@@ -1,0 +1,532 @@
+/* LES RECETTES DANS NOTRE FAMILLE — interface */
+'use strict';
+
+const KEY = 'lrdnf-v1';
+const TABS = [['menu', 'Menu', '🍽️'], ['recettes', 'Recettes', '📖'], ['courses', 'Courses', '🛒'], ['profil', 'Mon foyer', '👪']];
+const PROT = { viande: ['Viande', '🥩'], poisson: ['Poisson', '🐟'], oeuf: ['Œufs', '🥚'], vege: ['Végétarien', '🥕'] };
+const DEFAULT_PROFILE = { adultes: 2, enfants: [7, 10], midiSemaine: 2, materiel: ['plaques', 'four', 'microondes'], allergies: [], autres: '' };
+
+let state = load();
+let wiz = null;           // brouillon de l'assistant
+let installEvt = null;    // invitation d'installation Android
+
+function load() {
+  try { const s = JSON.parse(localStorage.getItem(KEY)); if (s) return Object.assign({ tab: 'menu', course: 1, checks: {} }, s); } catch (e) { /* données illisibles */ }
+  return { profile: null, plan: null, checks: {}, tab: 'menu', course: 1 };
+}
+function save() { localStorage.setItem(KEY, JSON.stringify(state)); }
+const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const $ = sel => document.querySelector(sel);
+
+function toast(msg) {
+  const t = document.createElement('div');
+  t.className = 'toast'; t.textContent = msg; document.body.appendChild(t);
+  setTimeout(() => t.remove(), 2600);
+}
+
+/* ======================= Rendu général ======================= */
+function render() {
+  const main = $('#main');
+  const inWizard = !state.profile || wiz;
+  $('#bottomnav').classList.toggle('hidden', inWizard);
+  $('#topnav').classList.toggle('hidden', inWizard);
+  if (inWizard) { renderWizard(main); return; }
+  if (!state.plan) { main.innerHTML = ''; openNewPlan(true); return; }
+  const navHTML = TABS.map(([id, label, ic]) => `<button data-tab="${id}" class="${state.tab === id ? 'active' : ''}"><span class="ic">${ic}</span><span>${label}</span></button>`).join('');
+  $('#bottomnav').innerHTML = navHTML;
+  $('#topnav').innerHTML = TABS.map(([id, label]) => `<button data-tab="${id}" class="${state.tab === id ? 'active' : ''}">${label}</button>`).join('');
+  document.querySelectorAll('[data-tab]').forEach(b => b.onclick = () => { state.tab = b.dataset.tab; save(); render(); window.scrollTo(0, 0); });
+  if (state.plan) {
+    const s = parseISO(state.plan.start), e = addDays(s, 14);
+    $('#topSub').textContent = `Menu du ${s.getDate()} ${MOIS[s.getMonth()]} au ${e.getDate()} ${MOIS[e.getMonth()]}`;
+  }
+  ({ menu: renderMenu, recettes: renderRecettes, courses: renderCourses, profil: renderProfil })[state.tab](main);
+}
+
+/* ======================= Assistant (une seule fois) ======================= */
+function startWizard(edit) {
+  wiz = { step: 1, edit: !!edit, d: JSON.parse(JSON.stringify(state.profile || DEFAULT_PROFILE)), start: defaultStart() };
+  render(); window.scrollTo(0, 0);
+}
+
+function renderWizard(main) {
+  if (!wiz) wiz = { step: 1, edit: false, d: JSON.parse(JSON.stringify(DEFAULT_PROFILE)), start: defaultStart() };
+  const d = wiz.d, st = wiz.step;
+  const dots = [1, 2, 3, 4].map(n => `<span class="${n <= st ? 'on' : ''}"></span>`).join('');
+  let body = '';
+  if (st === 1) {
+    body = `
+      ${!wiz.edit ? `<div class="hero"><div class="big">👨‍👩‍👧‍👦</div><h2>Bienvenue !</h2><p class="muted">Répondez à 3 petites questions, une seule fois. Ensuite, l'application prépare vos menus de 15 jours, les recettes et la liste de courses.</p></div>` : '<h2 style="margin-bottom:14px">Votre foyer</h2>'}
+      <div class="card">
+        <div class="field"><span class="label">Combien d'adultes ?</span>
+          <div class="stepper"><button data-act="ad-" aria-label="Moins">−</button><output>${d.adultes}</output><button data-act="ad+" aria-label="Plus">+</button></div></div>
+        <div class="field"><span class="label">Les enfants et leur âge</span>
+          <div class="kids">${d.enfants.map((a, k) => `<div class="kid">🧒 Enfant ${k + 1} <input type="number" min="0" max="25" inputmode="numeric" value="${a}" data-kid="${k}" aria-label="Âge de l'enfant ${k + 1}"> ans <button class="x" data-del="${k}" aria-label="Retirer">✕</button></div>`).join('')}</div>
+          <button class="btn secondary small" data-act="kid+">+ Ajouter un enfant</button></div>
+        <div class="field"><span class="label">Combien de personnes déjeunent à la maison en semaine ?</span>
+          <div class="stepper"><button data-act="mi-" aria-label="Moins">−</button><output>${d.midiSemaine}</output><button data-act="mi+" aria-label="Plus">+</button></div>
+          <div class="hint">Du lundi au vendredi (par exemple les adultes en télétravail, les enfants s'ils ne vont pas à la cantine). Mettez 0 si personne ne mange à la maison. Le samedi et le dimanche, tout le monde est compté.</div></div>
+      </div>`;
+  } else if (st === 2) {
+    body = `<h2 style="margin-bottom:6px">Votre matériel de cuisine</h2><p class="muted" style="margin-top:0">Touchez ce que vous avez. Les recettes s'adaptent.</p>
+      <div class="card"><div class="choices">${MATERIEL.map(([id, l, ic]) => `<button class="choice ${d.materiel.includes(id) ? 'on' : ''}" data-mat="${id}"><span class="ic">${ic}</span>${l}</button>`).join('')}</div></div>`;
+  } else if (st === 3) {
+    body = `<h2 style="margin-bottom:6px">Allergies et aliments à éviter</h2><p class="muted" style="margin-top:0">Touchez les allergies du foyer. Sinon, passez à la suite.</p>
+      <div class="card"><div class="choices">${ALLERGIES.map(([id, l]) => `<button class="choice ${d.allergies.includes(id) ? 'on' : ''}" data-al="${id}">${l}</button>`).join('')}</div>
+      <div class="field" style="margin-top:18px;margin-bottom:0"><label for="autres">Autres aliments à éviter (séparés par des virgules)</label>
+      <textarea id="autres" placeholder="Exemple : champignons, poireau">${esc(d.autres || '')}</textarea>
+      <div class="hint">Les recettes qui contiennent ces aliments ne seront jamais proposées.</div></div></div>`;
+  } else {
+    body = `<h2 style="margin-bottom:6px">${wiz.edit ? 'Enregistrer' : 'C\'est parti !'}</h2>
+      <div class="card"><div class="field"><label for="start">Premier jour du menu</label>
+      <input type="date" id="start" value="${wiz.start}"><div class="hint">Le menu couvre 15 jours, midi et soir, à partir de cette date.</div></div>
+      <div class="notice">✅ ${householdSize(d)} personnes · ${d.materiel.length} appareils · ${d.allergies.length ? d.allergies.length + ' allergie(s)' : 'aucune allergie'}</div>
+      ${wiz.edit ? '<p class="small muted">Vos menus actuels peuvent être conservés ou refaits avec vos nouvelles informations.</p>' : ''}</div>`;
+  }
+  const next = st < 4
+    ? `<button class="btn" data-act="next">Continuer</button>`
+    : (wiz.edit
+      ? `<button class="btn" data-act="finish-new">Refaire le menu</button>`
+      : `<button class="btn" data-act="finish-new">Créer mon menu de 15 jours</button>`);
+  const back = st > 1 ? `<button class="btn secondary" data-act="back">Retour</button>` : (wiz.edit ? `<button class="btn secondary" data-act="cancel">Annuler</button>` : '');
+  const keep = st === 4 && wiz.edit && state.plan ? `<button class="btn secondary block" style="margin-top:10px" data-act="finish-keep">Enregistrer sans changer le menu</button>` : '';
+  main.innerHTML = `<div class="wizard"><div class="steps">${dots}</div>${body}<div class="nav">${back}${next}</div>${keep}</div>`;
+
+  main.querySelectorAll('[data-act]').forEach(b => b.onclick = () => wizAction(b.dataset.act));
+  main.querySelectorAll('[data-mat]').forEach(b => b.onclick = () => { toggle(d.materiel, b.dataset.mat); renderWizard(main); });
+  main.querySelectorAll('[data-al]').forEach(b => b.onclick = () => { toggle(d.allergies, b.dataset.al); keepText(); renderWizard(main); });
+  main.querySelectorAll('[data-kid]').forEach(inp => inp.oninput = () => { d.enfants[+inp.dataset.kid] = Math.max(0, parseInt(inp.value, 10) || 0); });
+  main.querySelectorAll('[data-del]').forEach(b => b.onclick = () => { d.enfants.splice(+b.dataset.del, 1); d.midiSemaine = Math.min(d.midiSemaine, householdSize(d)); renderWizard(main); });
+  const s = $('#start'); if (s) s.onchange = () => { wiz.start = s.value; };
+}
+function keepText() { const t = $('#autres'); if (t) wiz.d.autres = t.value; }
+function toggle(arr, v) { const i = arr.indexOf(v); if (i >= 0) arr.splice(i, 1); else arr.push(v); }
+
+function wizAction(a) {
+  const d = wiz.d;
+  keepText();
+  if (a === 'ad-') d.adultes = Math.max(d.enfants.length ? 0 : 1, d.adultes - 1);
+  if (a === 'ad+') d.adultes = Math.min(10, d.adultes + 1);
+  if (a === 'kid+') d.enfants.push(8);
+  if (a === 'mi-') d.midiSemaine = Math.max(0, d.midiSemaine - 1);
+  if (a === 'mi+') d.midiSemaine = Math.min(householdSize(d), d.midiSemaine + 1);
+  if (a === 'ad-') d.midiSemaine = Math.min(d.midiSemaine, householdSize(d));
+  if (a === 'back') wiz.step--;
+  if (a === 'cancel') { wiz = null; render(); return; }
+  if (a === 'next') {
+    if (wiz.step === 2 && !d.materiel.length) { toast('Choisissez au moins un appareil.'); return; }
+    if (wiz.step === 1 && householdSize(d) < 1) { toast('Indiquez au moins une personne.'); return; }
+    wiz.step++; window.scrollTo(0, 0);
+  }
+  if (a === 'finish-keep') { state.profile = d; wiz = null; save(); toast('Informations enregistrées.'); render(); return; }
+  if (a === 'finish-new') {
+    const startISO = ($('#start') && $('#start').value) || wiz.start;
+    state.profile = d; wiz = null;
+    makePlan(startISO);
+    state.tab = 'menu'; save(); render(); window.scrollTo(0, 0);
+    toast('Votre menu de 15 jours est prêt !');
+    return;
+  }
+  render();
+}
+
+function defaultStart() {
+  const today = new Date(); today.setHours(0, 0, 0, 0);
+  if (state.plan) {
+    const after = addDays(parseISO(state.plan.start), 15);
+    if (after >= today) return toISO(after);
+  }
+  return toISO(nextMonday(today));
+}
+
+function makePlan(startISO) {
+  state.plan = generatePlan(state.profile, startISO);
+  state.checks = {};
+  const compatibleCount = RECETTES.filter(r => isCompatible(r, state.profile)).length;
+  state.lowChoice = compatibleCount < 25;
+}
+
+/* ======================= Menu ======================= */
+function protPill(p) { return `<span class="pill p-${p}">${PROT[p][1]} ${PROT[p][0]}</span>`; }
+function timePill(r) { return `<span class="pill p-time">⏱ ${r.prep + r.cuis} min</span>`; }
+
+function mealView(i, s) {
+  const plan = state.plan, m = plan.days[i][s];
+  if (m.kind === 'out') return { title: 'Repas hors de la maison', pills: '<span class="pill p-out">Rien à préparer</span>' };
+  if (m.kind === 'restes') {
+    const src = restesSources(i, s);
+    const names = src.map(x => x.r.n);
+    return {
+      title: s === 'd' && names.length > 1 ? 'Soirée restes : ' + names.join(' · ') : 'Restes : ' + (names[0] || '—'),
+      pills: `<span class="pill p-restes">♻️ Restes du ${src.map(x => slotLabel(plan, x.i, x.s)).join(', ')}</span><span class="pill p-time">⏱ 5 min</span>`
+    };
+  }
+  const r = RECETTES_BY_ID[m.id];
+  const { extras } = portionsFor(plan, state.profile, i, s);
+  const sundayLunch = m.t === 'dim' ? '<span class="pill p-time">⭐ Plat du dimanche</span>' : '';
+  return { title: r.n, pills: protPill(r.p) + timePill(r) + sundayLunch + (extras.length ? '<span class="pill p-restes">+ restes</span>' : '') };
+}
+
+function restesSources(i, s) {
+  const m = state.plan.days[i][s];
+  return (m.from || []).filter(([a, b]) => state.plan.days[a] && state.plan.days[a][b].kind === 'recipe')
+    .map(([a, b]) => ({ i: a, s: b, r: RECETTES_BY_ID[state.plan.days[a][b].id] }));
+}
+
+function renderMenu(main) {
+  const plan = state.plan; if (!plan) { main.innerHTML = ''; return; }
+  const bal = balance(plan);
+  const todayISO = toISO(new Date());
+  const lastDay = addDays(parseISO(plan.start), 14);
+  const finished = new Date() > addDays(lastDay, 1);
+  main.innerHTML = `
+    <div class="section-title"><div><h2>Menu des 15 jours</h2><div class="muted small">${householdSize(state.profile)} personnes · touchez un plat pour voir la recette</div></div>
+      <div class="actions"><button class="btn small secondary" id="bPrint">🖨️ Imprimer</button><button class="btn small secondary" id="bWord">📄 Word</button><button class="btn small" id="bNew">✨ Nouveau menu</button></div></div>
+    ${finished ? `<div class="notice warn">Ce menu est terminé. Touchez « Nouveau menu » pour préparer les 15 jours suivants.</div>` : ''}
+    ${state.lowChoice ? `<div class="notice warn">Avec vos allergies et votre matériel, le choix de recettes est réduit : certains plats peuvent revenir deux fois.</div>` : ''}
+    ${installEvt ? `<div class="notice">📲 Installez l'application sur cet appareil pour l'ouvrir comme une vraie application. <button class="btn small green" id="bInstall" style="margin-left:6px">Installer</button></div>` : ''}
+    <div class="card"><b>Équilibre sur 15 jours</b> <span class="muted small">(plats cuisinés)</span>
+      <div class="balance">${['viande', 'poisson', 'oeuf', 'vege'].map(p => `<span class="pill p-${p}">${PROT[p][1]} ${bal[p]} ${PROT[p][0].toLowerCase()}</span>`).join('')}${bal.gras ? `<span class="pill p-poisson">dont ${bal.gras} poisson gras</span>` : ''}</div>
+      <div class="small muted" style="margin-top:8px">Chaque plat associe des légumes et un féculent. Viande tous les 3 ou 4 jours. Soirs rapides, midis en 15 minutes ou restes de la veille.</div></div>
+    <div class="days">${plan.days.map((day, i) => {
+      const dt = parseISO(day.date);
+      return `<article class="day ${day.date === todayISO ? 'today' : ''} ${dt.getDay() === 0 ? 'sunday' : ''}">
+        <div class="day-head"><b>${dateLongue(dt)}</b><span class="n">${day.date === todayISO ? "AUJOURD'HUI" : 'JOUR ' + (i + 1)}</span></div>
+        ${['l', 'd'].map(s => { const v = mealView(i, s); return `<div class="meal"><div class="when">${s === 'l' ? 'Midi' : 'Soir'}</div>
+          <button class="what" data-open="${i}${s}"><span class="t">${esc(v.title)}</span><span class="m">${v.pills}</span></button>
+          <button class="swap" data-swap="${i}${s}" title="Changer ce repas" aria-label="Changer ce repas">⇄</button></div>`; }).join('')}
+      </article>`;
+    }).join('')}</div>`;
+  $('#bPrint').onclick = () => printDoc('menu');
+  $('#bWord').onclick = () => chooseWord();
+  $('#bNew').onclick = () => openNewPlan(false);
+  if ($('#bInstall')) $('#bInstall').onclick = doInstall;
+  main.querySelectorAll('[data-open]').forEach(b => b.onclick = () => openMeal(+b.dataset.open.slice(0, -1), b.dataset.open.slice(-1)));
+  main.querySelectorAll('[data-swap]').forEach(b => b.onclick = () => openSwap(+b.dataset.swap.slice(0, -1), b.dataset.swap.slice(-1)));
+}
+
+/* ======================= Fenêtres ======================= */
+function modal(title, html, after) {
+  const root = $('#modalRoot');
+  root.innerHTML = `<div class="modal-back"><div class="modal" role="dialog" aria-modal="true" aria-label="${esc(title)}"><div class="modal-head"><h2>${esc(title)}</h2><button class="close" aria-label="Fermer">✕</button></div>${html}</div></div>`;
+  const close = () => { root.innerHTML = ''; document.body.style.overflow = ''; };
+  root.querySelector('.close').onclick = close;
+  root.querySelector('.modal-back').onclick = e => { if (e.target.classList.contains('modal-back')) close(); };
+  document.body.style.overflow = 'hidden';
+  if (after) after(root, close);
+  return close;
+}
+
+function recipeHTML(i, s) {
+  const plan = state.plan, r = RECETTES_BY_ID[plan.days[i][s].id];
+  const { portions, extras } = portionsFor(plan, state.profile, i, s);
+  const { list, notes } = adaptedIngredients(r, state.profile, portions);
+  const mat = state.profile.materiel;
+  const airNote = r.eq.some(g => g.includes('four') && g.includes('airfryer')) && !mat.includes('four') && mat.includes('airfryer')
+    ? '<div class="notice">💨 À l\'air fryer : même température, cuisson en plusieurs fois si besoin. Surveillez, c\'est souvent un peu plus rapide.</div>' : '';
+  const restesTxt = extras.length ? ` (dont ${extras.map(x => x.n + ' pour ' + slotLabel(plan, x.i, x.s)).join(', ')})` : '';
+  return `
+    <div class="recipe-meta">${protPill(r.p)}<span class="pill p-time">🔪 ${r.prep} min</span>${r.cuis ? `<span class="pill p-time">🔥 ${r.cuis} min</span>` : ''}<span class="pill p-vege">🥦 ${esc(r.leg)}</span><span class="pill p-oeuf">🍚 ${esc(r.fec)}</span></div>
+    <div class="notice"><b>Pour ${portions} portion${portions > 1 ? 's' : ''}</b>${esc(restesTxt)}</div>
+    ${airNote}
+    <h4>Ingrédients</h4>
+    <table class="ing-table">${list.map(it => `<tr><td>${esc(capital(it.name))}</td><td class="q">${it.cat === 'pl' && it.unit === 'pincee' ? '' : esc(fmtQty(it.qty, it.unit, it.int, 'recette'))}</td></tr>`).join('')}</table>
+    ${notes.length ? `<p class="subnote">Adapté à vos allergies : ${esc(notes.join(' ; '))}</p>` : ''}
+    <h4>Étapes</h4>
+    <ol class="steps-list">${r.e.map(e => `<li>${esc(scaleText(e, portions))}</li>`).join('')}</ol>
+    ${r.k ? `<div class="tip">💡 <b>Astuce enfants :</b> ${esc(r.k)}</div>` : ''}
+    ${extras.length ? `<div class="tip" style="background:#ECE8F7">♻️ Mettez les restes en boîte fermée au réfrigérateur dans les 2 heures après le repas.</div>` : ''}`;
+}
+function bindSteps(root) { root.querySelectorAll('.steps-list li').forEach(li => li.onclick = () => li.classList.toggle('done')); }
+const capital = s => s.charAt(0).toUpperCase() + s.slice(1);
+
+function openMeal(i, s) {
+  const m = state.plan.days[i][s];
+  const when = dateLongue(parseISO(state.plan.days[i].date)) + (s === 'l' ? ', midi' : ', soir');
+  if (m.kind === 'recipe') {
+    modal(RECETTES_BY_ID[m.id].n, `<p class="muted small" style="margin-top:-6px">${esc(when)}</p>${recipeHTML(i, s)}
+      <div class="actions" style="margin-top:14px"><button class="btn secondary" id="mSwap">⇄ Changer ce plat</button></div>`,
+    (root, close) => { bindSteps(root); root.querySelector('#mSwap').onclick = () => { close(); openSwap(i, s); }; });
+  } else if (m.kind === 'restes') {
+    const src = restesSources(i, s);
+    modal('Repas de restes', `<p class="muted small" style="margin-top:-6px">${esc(when)}</p>
+      <div class="notice">Rien à cuisiner : réchauffez les restes prévus. Les quantités ont été comptées dans les recettes d'origine.</div>
+      ${src.map(x => `<button class="alt" data-o="${x.i}${x.s}"><span class="t">${esc(x.r.n)}</span><span class="pill p-restes">${esc(slotLabel(state.plan, x.i, x.s))}</span></button>`).join('')}
+      <div class="tip">🌡️ Réchauffez bien à cœur. Les restes se gardent au réfrigérateur, en boîte fermée, et se consomment dans les 48 heures.</div>
+      <div class="actions" style="margin-top:14px"><button class="btn secondary" id="mSwap">⇄ Cuisiner autre chose</button></div>`,
+    (root, close) => {
+      root.querySelectorAll('[data-o]').forEach(b => b.onclick = () => { close(); openMeal(+b.dataset.o.slice(0, -1), b.dataset.o.slice(-1)); });
+      root.querySelector('#mSwap').onclick = () => { close(); openSwap(i, s); };
+    });
+  } else openSwap(i, s);
+}
+
+function openSwap(i, s) {
+  const plan = state.plan, m = plan.days[i][s];
+  const t = m.t || (s === 'd' ? 'soir' : 'midi');
+  const usedIds = new Set();
+  plan.days.forEach(d => ['l', 'd'].forEach(x => { if (d[x].kind === 'recipe') usedIds.add(d[x].id); }));
+  const cur = m.kind === 'recipe' ? RECETTES_BY_ID[m.id] : null;
+  const cands = RECETTES.filter(r => r.t === t && isCompatible(r, state.profile) && (!cur || r.id !== cur.id))
+    .sort((a, b) => (usedIds.has(a.id) - usedIds.has(b.id)) || ((cur && b.p === cur.p) - (cur && a.p === cur.p)) || a.n.localeCompare(b.n, 'fr'));
+  const dow = parseISO(plan.days[i].date).getDay();
+  let extra = '';
+  if (m.restesFrom && m.kind !== 'restes') {
+    const names = m.restesFrom.filter(([a, b]) => plan.days[a] && plan.days[a][b].kind === 'recipe').map(([a, b]) => RECETTES_BY_ID[plan.days[a][b].id].n);
+    if (names.length) extra += `<button class="alt" data-k="restes"><span class="t">♻️ Restes : ${esc(names.join(' · '))}</span><span class="pill p-restes">0 cuisine</span></button>`;
+  }
+  if (s === 'l' && dow >= 1 && dow <= 5 && m.kind !== 'out') extra += `<button class="alt" data-k="out"><span class="t">🚶 Pas de repas à la maison ce midi</span></button>`;
+  const label = t === 'soir' ? 'dîners rapides' : t === 'dim' ? 'plats du dimanche' : 'midis en 15 minutes';
+  modal('Changer ce repas', `<p class="muted small" style="margin-top:-6px">${esc(dateLongue(parseISO(plan.days[i].date)))}, ${s === 'l' ? 'midi' : 'soir'} · ${label}</p>
+    ${extra}
+    ${cands.map(r => `<button class="alt" data-id="${r.id}"><span class="t">${esc(r.n)}${usedIds.has(r.id) ? ' <span class="muted small">(déjà au menu)</span>' : ''}</span>${protPill(r.p)}<span class="pill p-time">${r.prep + r.cuis} min</span></button>`).join('') || '<p class="muted">Aucune autre recette compatible.</p>'}`,
+  (root, close) => {
+    root.querySelectorAll('[data-id]').forEach(b => b.onclick = () => {
+      Object.assign(m, { kind: 'recipe', id: b.dataset.id, t }); delete m.from;
+      done(close);
+    });
+    root.querySelectorAll('[data-k]').forEach(b => b.onclick = () => {
+      if (b.dataset.k === 'restes') { m.kind = 'restes'; m.from = m.restesFrom; delete m.id; }
+      else { m.kind = 'out'; delete m.id; }
+      done(close);
+    });
+  });
+  function done(close) { save(); close(); render(); toast('Menu mis à jour. La liste de courses est recalculée.'); }
+}
+
+function openNewPlan(first) {
+  modal('Nouveau menu de 15 jours', `
+    <div class="field"><label for="nStart">Premier jour du menu</label><input type="date" id="nStart" value="${defaultStart()}"></div>
+    <p class="small muted">${first ? '' : 'Le menu actuel et les cases cochées de la liste de courses seront remplacés.'}</p>
+    <button class="btn block" id="nGo">✨ Créer le menu</button>`,
+  (root, close) => {
+    root.querySelector('#nGo').onclick = () => {
+      makePlan(root.querySelector('#nStart').value || defaultStart());
+      state.tab = 'menu'; save(); close(); render(); window.scrollTo(0, 0); toast('Nouveau menu prêt !');
+    };
+  });
+}
+
+/* ======================= Recettes ======================= */
+function planRecipes() {
+  const out = [];
+  state.plan.days.forEach((d, i) => ['l', 'd'].forEach(s => { if (d[s].kind === 'recipe') out.push({ i, s, r: RECETTES_BY_ID[d[s].id] }); }));
+  return out;
+}
+function renderRecettes(main) {
+  const list = planRecipes();
+  main.innerHTML = `
+    <div class="section-title"><div><h2>Les recettes</h2><div class="muted small">${list.length} recettes, dans l'ordre du menu · touchez une étape pour la cocher</div></div>
+      <div class="actions"><button class="btn small secondary" id="bPrint">🖨️ Imprimer</button><button class="btn small secondary" id="bWord">📄 Word</button></div></div>
+    ${list.map((x, n) => `<details class="card recipe-card"><summary><span class="num">${n + 1}</span><span class="tt"><b>${esc(x.r.n)}</b><span class="muted small">${esc(dateLongue(parseISO(state.plan.days[x.i].date)))}, ${x.s === 'l' ? 'midi' : 'soir'} · ${x.r.prep + x.r.cuis} min</span></span><span class="chev">›</span></summary>
+      <div class="recipe-body" data-body="${x.i}${x.s}"></div></details>`).join('')}`;
+  main.querySelectorAll('details').forEach(det => det.addEventListener('toggle', () => {
+    const body = det.querySelector('.recipe-body');
+    if (det.open && !body.innerHTML) { const k = body.dataset.body; body.innerHTML = recipeHTML(+k.slice(0, -1), k.slice(-1)); bindSteps(body); }
+  }));
+  $('#bPrint').onclick = () => printDoc('recettes');
+  $('#bWord').onclick = () => download(docRecettes(), 'Recettes');
+}
+
+/* ======================= Courses ======================= */
+function courseRange(c) { return c === 1 ? [0, 6] : c === 2 ? [7, 14] : [0, 14]; }
+function courseTitle(c) {
+  const [a, b] = courseRange(c), s = parseISO(state.plan.start);
+  const da = addDays(s, a), db = addDays(s, b);
+  const lab = c === 1 ? 'Courses n° 1' : c === 2 ? 'Courses n° 2' : 'Courses des 15 jours';
+  return `${lab} : du ${dateLongue(da).toLowerCase()} au ${dateLongue(db).toLowerCase()}`;
+}
+function itemQty(it) { return it.cat === 'pl' ? 'à vérifier' : fmtQty(it.qty, it.unit, it.int, 'courses'); }
+
+function renderCourses(main) {
+  const c = state.course || 1;
+  const [a, b] = courseRange(c);
+  const list = shoppingList(state.plan, state.profile, a, b);
+  const keyOf = it => state.plan.created + '|' + c + '|' + it.name + '|' + it.unit;
+  let total = 0, done = 0;
+  for (const cat in list) for (const it of list[cat]) { total++; if (state.checks[keyOf(it)]) done++; }
+  main.innerHTML = `
+    <div class="section-title"><div><h2>Liste de courses</h2><div class="muted small">Pour ${householdSize(state.profile)} personnes, restes prévus compris</div></div>
+      <div class="actions"><button class="btn small secondary" id="bPrint">🖨️ Imprimer</button><button class="btn small secondary" id="bWord">📄 Word</button></div></div>
+    <div class="seg"><button data-c="1" class="${c === 1 ? 'on' : ''}">Courses 1<br><span class="small">jours 1 à 7</span></button><button data-c="2" class="${c === 2 ? 'on' : ''}">Courses 2<br><span class="small">jours 8 à 15</span></button><button data-c="0" class="${c === 0 ? 'on' : ''}">Tout<br><span class="small">15 jours</span></button></div>
+    <div class="card"><div style="display:flex;justify-content:space-between;gap:10px"><b>${esc(courseTitle(c))}</b><span class="muted small">${done}/${total}</span></div>
+      <div class="progress"><div style="width:${total ? done / total * 100 : 0}%"></div></div>
+      <p class="small muted" style="margin:8px 0 0">Faire les courses en 2 fois garde les produits frais. Poisson frais : achetez-le au plus près du jour prévu, ou prenez-le surgelé.</p></div>
+    ${RAYONS.map(([cat, label]) => list[cat].length ? `<div class="card rayon"><h3>${label}</h3>${list[cat].map(it => `<div class="item ${state.checks[keyOf(it)] ? 'done' : ''}" data-k="${esc(keyOf(it))}" role="checkbox" aria-checked="${!!state.checks[keyOf(it)]}" tabindex="0"><span class="box">✓</span><span class="nm">${esc(capital(it.name))}</span><span class="qt">${esc(itemQty(it))}</span></div>`).join('')}</div>` : '').join('')}
+    <button class="btn secondary block" id="bUncheck">Tout décocher</button>`;
+  main.querySelectorAll('[data-c]').forEach(btn => btn.onclick = () => { state.course = +btn.dataset.c; save(); render(); });
+  main.querySelectorAll('.item').forEach(el => {
+    const fn = () => { const k = el.dataset.k; if (state.checks[k]) delete state.checks[k]; else state.checks[k] = 1; save(); renderCourses(main); };
+    el.onclick = fn; el.onkeydown = e => { if (e.key === ' ' || e.key === 'Enter') { e.preventDefault(); fn(); } };
+  });
+  $('#bUncheck').onclick = () => { for (const k of Object.keys(state.checks)) if (k.startsWith(state.plan.created + '|' + c + '|')) delete state.checks[k]; save(); render(); };
+  $('#bPrint').onclick = () => printDoc('courses');
+  $('#bWord').onclick = () => download(docCourses(c === 0 ? [0] : [c]), c === 0 ? 'Courses_15_jours' : 'Courses_' + c);
+}
+
+/* ======================= Profil ======================= */
+function renderProfil(main) {
+  const p = state.profile;
+  const mat = MATERIEL.filter(([id]) => p.materiel.includes(id)).map(x => x[1]);
+  const al = ALLERGIES.filter(([id]) => p.allergies.includes(id)).map(x => x[1]);
+  main.innerHTML = `
+    <div class="section-title"><h2>Mon foyer</h2></div>
+    <div class="card">
+      <p style="margin-top:0"><b>👪 Foyer :</b> ${p.adultes} adulte${p.adultes > 1 ? 's' : ''}${p.enfants.length ? ', ' + p.enfants.length + ' enfant' + (p.enfants.length > 1 ? 's' : '') + ' (' + p.enfants.map(a => a + ' ans').join(', ') + ')' : ''}</p>
+      <p><b>🍽️ Midi en semaine :</b> ${p.midiSemaine} personne${p.midiSemaine > 1 ? 's' : ''} à la maison</p>
+      <p><b>🍳 Matériel :</b> ${esc(mat.join(', ') || '—')}</p>
+      <p><b>⚠️ Allergies :</b> ${esc(al.join(', ') || 'aucune')}${p.autres ? ' · à éviter : ' + esc(p.autres) : ''}</p>
+      <div class="actions"><button class="btn" id="bEdit">✏️ Modifier</button><button class="btn secondary" id="bNew">✨ Nouveau menu</button></div>
+    </div>
+    <div class="card"><h3 style="margin-bottom:8px">📲 Installer l'application</h3>
+      ${installEvt ? '<button class="btn green" id="bInstall">Installer sur cet appareil</button>' : ''}
+      <p class="small"><b>Sur Android (Chrome) :</b> menu ⋮ en haut à droite, puis « Ajouter à l'écran d'accueil » ou « Installer l'application ».</p>
+      <p class="small"><b>Sur ordinateur (Chrome ou Edge) :</b> cliquez sur l'icône d'installation à droite de la barre d'adresse.</p>
+      <p class="small muted" style="margin-bottom:0">Une fois installée, l'application fonctionne même sans connexion. Vos informations restent sur cet appareil.</p></div>
+    <div class="card"><h3 style="margin-bottom:8px">Tout exporter</h3><p class="small muted" style="margin-top:0">Un seul document Word avec le menu, les 2 listes de courses et toutes les recettes.</p>
+      <button class="btn secondary" id="bAll">📄 Document Word complet</button></div>
+    <div class="card"><h3 style="margin-bottom:8px">Effacer mes données</h3><p class="small muted" style="margin-top:0">Supprime vos informations et vos menus de cet appareil.</p>
+      <button class="btn ghost" id="bReset">Tout effacer</button></div>
+    <p class="small muted" style="text-align:center">Les recettes sont adaptées aux allergies cochées, mais vérifiez toujours les étiquettes des produits achetés.</p>`;
+  $('#bEdit').onclick = () => startWizard(true);
+  $('#bNew').onclick = () => openNewPlan(false);
+  $('#bAll').onclick = () => download(docTout(), 'Menu_complet');
+  if ($('#bInstall')) $('#bInstall').onclick = doInstall;
+  $('#bReset').onclick = () => { if (confirm('Effacer toutes vos informations et vos menus ?')) { localStorage.removeItem(KEY); state = load(); wiz = null; render(); } };
+}
+
+/* ======================= Word ======================= */
+function chooseWord() {
+  modal('Télécharger en Word', `
+    <button class="alt" data-w="menu"><span class="t">📅 Le menu des 15 jours</span></button>
+    <button class="alt" data-w="courses"><span class="t">🛒 Les 2 listes de courses</span></button>
+    <button class="alt" data-w="recettes"><span class="t">📖 Toutes les recettes</span></button>
+    <button class="alt" data-w="tout"><span class="t">📚 Tout en un seul document</span></button>`,
+  (root, close) => root.querySelectorAll('[data-w]').forEach(b => b.onclick = () => {
+    const w = b.dataset.w;
+    if (w === 'menu') download(docMenu(), 'Menu');
+    if (w === 'courses') download(docCourses([1, 2]), 'Courses');
+    if (w === 'recettes') download(docRecettes(), 'Recettes');
+    if (w === 'tout') download(docTout(), 'Menu_complet');
+    close();
+  }));
+}
+
+function mealText(i, s) {
+  const m = state.plan.days[i][s];
+  if (m.kind === 'out') return { main: 'Hors de la maison', sub: '' };
+  if (m.kind === 'restes') {
+    const src = restesSources(i, s);
+    return { main: 'Restes : ' + src.map(x => x.r.n).join(' + '), sub: 'du ' + src.map(x => slotLabel(state.plan, x.i, x.s)).join(', ') };
+  }
+  const r = RECETTES_BY_ID[m.id];
+  return { main: r.n, sub: PROT[r.p][0] + ' · ' + (r.prep + r.cuis) + ' min' };
+}
+
+function periodText() {
+  const s = parseISO(state.plan.start), e = addDays(s, 14);
+  return `du ${dateLongue(s).toLowerCase()} au ${dateLongue(e).toLowerCase()} ${e.getFullYear()}`;
+}
+
+function docMenuBody() {
+  const D = Docx;
+  const rows = [['Jour', 'Midi', 'Soir']];
+  state.plan.days.forEach((d, i) => {
+    const cell = s => { const t = mealText(i, s); return { lines: [[[t.main, { bold: true, size: 9.5 }]], ...(t.sub ? [[[t.sub, { color: '6F665D', size: 8 }]]] : [])] }; };
+    rows.push([[[dateLongue(parseISO(d.date)), { bold: true, size: 9.5 }]], cell('l'), cell('d')]);
+  });
+  const bal = balance(state.plan);
+  return D.title('Notre menu de 15 jours') +
+    D.p([['Les recettes dans notre famille · ', { color: '6F665D' }], [periodText(), { color: '6F665D' }]]) +
+    D.p(`${householdSize(state.profile)} personnes · équilibre : ${bal.viande} viande, ${bal.poisson} poisson, ${bal.oeuf} œufs, ${bal.vege} végétarien.`) +
+    D.table(rows, [2100, 3900, 3900], { header: true, zebra: true }) +
+    D.p([['Repères : ', { bold: true }], 'chaque plat associe légumes et féculent ; le midi, restes de la veille ou plat prêt en 15 minutes ; le dimanche soir, restes du vendredi, du samedi et du dimanche midi.'], { run: { size: 10 } });
+}
+function docMenu() { return Docx.build(docMenuBody()); }
+
+function docCoursesBody(courses) {
+  const D = Docx;
+  let x = '';
+  courses.forEach((c, n) => {
+    if (n) x += D.pageBreak();
+    const [a, b] = courseRange(c);
+    const list = shoppingList(state.plan, state.profile, a, b);
+    x += D.title('Liste de courses') + D.p([[courseTitle(c), { bold: true }]]) +
+      D.p(`Pour ${householdSize(state.profile)} personnes, restes prévus compris.`, { run: { color: '6F665D' } });
+    for (const [cat, label] of RAYONS) {
+      if (!list[cat].length) continue;
+      x += D.h2(label) + D.table(list[cat].map(it => ['☐', capital(it.name), itemQty(it)]), [600, 6300, 3000]);
+    }
+  });
+  return x;
+}
+function docCourses(courses) { return Docx.build(docCoursesBody(courses)); }
+
+function docRecettesBody() {
+  const D = Docx;
+  let x = D.title('Nos recettes pas à pas') + D.p(periodText(), { run: { color: '6F665D' } });
+  planRecipes().forEach(({ i, s, r }, n) => {
+    const { portions } = portionsFor(state.plan, state.profile, i, s);
+    const { list, notes } = adaptedIngredients(r, state.profile, portions);
+    x += D.h1(`${n + 1}. ${r.n}`) +
+      D.p([[dateLongue(parseISO(state.plan.days[i].date)) + (s === 'l' ? ', midi' : ', soir'), { bold: true }], ` · pour ${portions} portions · préparation ${r.prep} min${r.cuis ? ' · cuisson ' + r.cuis + ' min' : ''} · légumes : ${r.leg} · féculent : ${r.fec}`], { run: { color: '6F665D' } }) +
+      D.h2('Ingrédients') +
+      D.table(list.map(it => [capital(it.name), it.unit === 'pincee' ? '' : fmtQty(it.qty, it.unit, it.int, 'recette')]), [6900, 3000]) +
+      (notes.length ? D.p('Adapté à vos allergies : ' + notes.join(' ; '), { run: { italic: true, size: 10 } }) : '') +
+      D.h2('Étapes') +
+      r.e.map((e, k) => D.p([[`${k + 1}.  `, { bold: true, color: 'B5502B' }], scaleText(e, portions)], { indent: 300 })).join('') +
+      (r.k ? D.p([['Astuce enfants : ', { bold: true }], r.k]) : '');
+  });
+  return x;
+}
+function docRecettes() { return Docx.build(docRecettesBody()); }
+function docTout() { return Docx.build(docMenuBody() + Docx.pageBreak() + docCoursesBody([1, 2]) + Docx.pageBreak() + docRecettesBody()); }
+
+function download(blob, base) {
+  const name = `${base}_${state.plan.start.split('-').reverse().join('-')}.docx`;
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url; a.download = name; document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 4000);
+  toast('Document Word téléchargé : ' + name);
+}
+
+/* ======================= Impression ======================= */
+function printDoc(what) {
+  const P = $('#print');
+  let html = '';
+  if (what === 'menu') {
+    html = `<h1>Notre menu de 15 jours</h1><p class="muted">${esc(periodText())} · ${householdSize(state.profile)} personnes</p>
+      <table><tr><th style="width:22%">Jour</th><th>Midi</th><th>Soir</th></tr>${state.plan.days.map((d, i) => `<tr><td><b>${esc(dateLongue(parseISO(d.date)))}</b></td>${['l', 'd'].map(s => { const t = mealText(i, s); return `<td><b>${esc(t.main)}</b><br><span class="muted">${esc(t.sub)}</span></td>`; }).join('')}</tr>`).join('')}</table>`;
+  } else if (what === 'courses') {
+    const cs = state.course === 0 ? [0] : [state.course || 1];
+    html = cs.map(c => {
+      const [a, b] = courseRange(c); const list = shoppingList(state.plan, state.profile, a, b);
+      return `<h1>Liste de courses</h1><p><b>${esc(courseTitle(c))}</b></p><div class="cols">${RAYONS.map(([cat, label]) => list[cat].length ? `<section><h2>${label}</h2><table>${list[cat].map(it => `<tr><td style="width:18pt">☐</td><td>${esc(capital(it.name))}</td><td style="text-align:right;white-space:nowrap"><b>${esc(itemQty(it))}</b></td></tr>`).join('')}</table></section>` : '').join('')}</div>`;
+    }).join('<div class="pb"></div>');
+  } else {
+    html = `<h1>Nos recettes pas à pas</h1><p class="muted">${esc(periodText())}</p>` + planRecipes().map(({ i, s, r }, n) => {
+      const { portions } = portionsFor(state.plan, state.profile, i, s);
+      const { list } = adaptedIngredients(r, state.profile, portions);
+      return `<div class="recipe"><h2>${n + 1}. ${esc(r.n)}</h2><p class="muted">${esc(dateLongue(parseISO(state.plan.days[i].date)))}, ${s === 'l' ? 'midi' : 'soir'} · ${portions} portions · ${r.prep + r.cuis} min</p>
+        <table>${list.map(it => `<tr><td>${esc(capital(it.name))}</td><td style="text-align:right;white-space:nowrap">${it.unit === 'pincee' ? '' : esc(fmtQty(it.qty, it.unit, it.int, 'recette'))}</td></tr>`).join('')}</table>
+        <ol>${r.e.map(e => `<li>${esc(scaleText(e, portions))}</li>`).join('')}</ol>${r.k ? `<p><b>Astuce enfants :</b> ${esc(r.k)}</p>` : ''}</div>`;
+    }).join('');
+  }
+  P.innerHTML = html;
+  window.print();
+}
+
+/* ======================= Installation (PWA) ======================= */
+window.addEventListener('beforeinstallprompt', e => { e.preventDefault(); installEvt = e; if (state.profile && !wiz) render(); });
+async function doInstall() {
+  if (!installEvt) return;
+  installEvt.prompt();
+  await installEvt.userChoice;
+  installEvt = null; render();
+}
+if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
+  window.addEventListener('load', () => navigator.serviceWorker.register('sw.js').catch(() => {}));
+}
+
+render();
