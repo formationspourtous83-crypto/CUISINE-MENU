@@ -37,3 +37,15 @@ Les données restent sur l'appareil (stockage local du navigateur) ; rien n'est 
 - `js/docx.js` : la création des fichiers Word
 - `js/app.js` : les écrans
 - `manifest.webmanifest`, `sw.js`, `icons/` : installation et fonctionnement hors connexion
+
+## Chercher une recette (onglet 🔎)
+
+- **Plats** : tapez 1 à 3 ingrédients (ex. poulet, courgette, riz), choisissez le temps disponible (15 min, 30 min, 45 min, 1 h). L'application affiche d'abord les recettes qui contiennent tous vos ingrédients, puis celles qui en contiennent une partie. Les recettes respectent vos allergies et votre matériel.
+- Ouvrez une recette, réglez le nombre de portions, puis **📅 Mettre au menu** pour remplacer un repas de votre choix (la liste de courses est recalculée).
+
+## 60 desserts à l'air fryer
+
+- Dans l'onglet 🔎, choisissez **🍰 Desserts air fryer** : 7 catégories (fruits rôtis, crumbles, muffins, gâteaux, biscuits, feuilletés, gourmandises).
+- Sans ingrédient saisi, l'application vous propose des idées ; avec « pomme », « chocolat »…, elle filtre.
+- Chaque dessert indique aussi la version au four (repère : +20 °C et +25 % de temps). Les temps sont indicatifs : chaque air fryer chauffe différemment, surveillez la première fois.
+- **🛒 Ajouter aux courses 1 ou 2** : les ingrédients du dessert s'ajoutent à la liste de courses, et la recette apparaît dans l'onglet Recettes et dans l'export Word.

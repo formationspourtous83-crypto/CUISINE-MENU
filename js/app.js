@@ -2,8 +2,8 @@
 'use strict';
 
 const KEY = 'lrdnf-v1';
-const TABS = [['menu', 'Menu', '🍽️'], ['recettes', 'Recettes', '📖'], ['courses', 'Courses', '🛒'], ['profil', 'Mon foyer', '👪']];
-const PROT = { viande: ['Viande', '🥩'], poisson: ['Poisson', '🐟'], oeuf: ['Œufs', '🥚'], vege: ['Végétarien', '🥕'] };
+const TABS = [['menu', 'Menu', '🍽️'], ['chercher', 'Chercher', '🔎'], ['recettes', 'Recettes', '📖'], ['courses', 'Courses', '🛒'], ['profil', 'Mon foyer', '👪']];
+const PROT = { viande: ['Viande', '🥩'], poisson: ['Poisson', '🐟'], oeuf: ['Œufs', '🥚'], vege: ['Végétarien', '🥕'], dessert: ['Dessert', '🍰'] };
 const DEFAULT_PROFILE = { adultes: 2, enfants: [7, 10], midiSemaine: 2, materiel: ['plaques', 'four', 'microondes'], allergies: [], autres: '' };
 
 let state = load();
@@ -40,7 +40,7 @@ function render() {
     const s = parseISO(state.plan.start), e = addDays(s, 14);
     $('#topSub').textContent = `Menu du ${s.getDate()} ${MOIS[s.getMonth()]} au ${e.getDate()} ${MOIS[e.getMonth()]}`;
   }
-  ({ menu: renderMenu, recettes: renderRecettes, courses: renderCourses, profil: renderProfil })[state.tab](main);
+  ({ menu: renderMenu, chercher: renderChercher, recettes: renderRecettes, courses: renderCourses, profil: renderProfil })[state.tab](main);
 }
 
 /* ======================= Assistant (une seule fois) ======================= */
@@ -149,7 +149,8 @@ function makePlan(startISO) {
   if (state.plan) for (const id of planIds(state.plan)) state.history[id] = state.plan.start;   // l'ancien menu rejoint l'historique
   state.plan = generatePlan(state.profile, startISO, null, state.history);
   state.checks = {};
-  const compatibleCount = RECETTES.filter(r => isCompatible(r, state.profile)).length;
+  state.extras = [];
+  const compatibleCount = RECETTES.filter(r => r.t !== 'dessert' && isCompatible(r, state.profile)).length;
   state.lowChoice = compatibleCount < 25;
 }
 
@@ -250,17 +251,31 @@ function modeNote(r, mode) { return mode !== 'classique' && r.alt ? r.alt[mode +
 
 function recipeHTML(i, s) {
   const plan = state.plan, r = RECETTES_BY_ID[plan.days[i][s].id];
-  const ms = modesFor(r), mode = modeOf(r);
   const { portions, extras } = portionsFor(plan, state.profile, i, s);
+  const restesTxt = extras.length ? ` (dont ${extras.map(x => x.n + ' pour ' + slotLabel(plan, x.i, x.s)).join(', ')})` : '';
+  return recipeCore(r, portions, restesTxt, extras.length > 0);
+}
+/* Recette affichée hors du menu (recherche, desserts) */
+function recipeFree(id, portions) { return recipeCore(RECETTES_BY_ID[id], portions, '', false, true); }
+
+function dessertOvenNote(r) {
+  if (r.t !== 'dessert') return '';
+  const mat = state.profile.materiel;
+  const txt = `Au four : préchauffez à ${r.four[0]} °C et comptez environ ${r.four[1]} min (repère : +20 °C et +25 % de temps par rapport à l'air fryer).`;
+  return mat.includes('airfryer') ? `<p class="subnote">🔥 ${esc(txt)}</p>` : `<div class="notice warn">Vous n'avez pas d'air fryer. ${esc(txt)}</div>`;
+}
+
+function recipeCore(r, portions, restesTxt, hasRestes, free) {
+  const ms = modesFor(r), mode = modeOf(r);
   const { list, notes } = adaptedIngredients(r, state.profile, portions);
   const mat = state.profile.materiel;
-  const airNote = r.eq.some(g => g.includes('four') && g.includes('airfryer')) && !mat.includes('four') && mat.includes('airfryer')
-    ? '<div class="notice">💨 À l\'air fryer : même température, cuisson en plusieurs fois si besoin. Surveillez, c\'est souvent un peu plus rapide.</div>' : '';
-  const restesTxt = extras.length ? ` (dont ${extras.map(x => x.n + ' pour ' + slotLabel(plan, x.i, x.s)).join(', ')})` : '';
+  const airNote = r.t !== 'dessert' && r.eq.some(g => g.includes('four') && g.includes('airfryer')) && !mat.includes('four') && mat.includes('airfryer') && mode !== 'airfryer'
+    ? '<div class="notice">💨 À l\'air fryer : environ 20 °C de moins qu\'au four, cuisson en plusieurs fois si besoin. Surveillez, c\'est souvent un peu plus rapide.</div>' : '';
   return `
-    <div class="recipe-meta">${protPill(r.p)}<span class="pill p-time">🔪 ${r.prep} min</span>${r.cuis ? `<span class="pill p-time">🔥 ${r.cuis} min</span>` : ''}<span class="pill p-vege">🥦 ${esc(r.leg)}</span><span class="pill p-oeuf">🍚 ${esc(r.fec)}</span></div>
-    <div class="notice"><b>Pour ${portions} portion${portions > 1 ? 's' : ''}</b>${esc(restesTxt)}</div>
-    ${airNote}
+    <div class="recipe-meta">${protPill(r.p)}<span class="pill p-time">🔪 ${r.prep} min</span>${r.cuis ? `<span class="pill p-time">🔥 ${r.cuis} min</span>` : ''}${r.leg ? `<span class="pill p-vege">${r.t === 'dessert' ? '🍎' : '🥦'} ${esc(r.leg)}</span>` : ''}${r.fec ? `<span class="pill p-oeuf">🍚 ${esc(r.fec)}</span>` : ''}${r.t === 'dessert' ? `<span class="pill p-time">💨 ${r.af[0]} °C</span>` : ''}</div>
+    ${free ? `<div class="notice" style="display:flex;align-items:center;gap:10px;flex-wrap:wrap"><b>Pour</b><span class="stepper"><button data-por="-1" aria-label="Moins">−</button><output>${portions}</output><button data-por="1" aria-label="Plus">+</button></span><b>portion${portions > 1 ? 's' : ''}</b></div>`
+      : `<div class="notice"><b>Pour ${portions} portion${portions > 1 ? 's' : ''}</b>${esc(restesTxt)}</div>`}
+    ${airNote}${dessertOvenNote(r)}
     <h4>Ingrédients</h4>
     <table class="ing-table">${list.map(it => `<tr><td>${esc(capital(it.name))}</td><td class="q">${it.cat === 'pl' && it.unit === 'pincee' ? '' : esc(fmtQty(it.qty, it.unit, it.int, 'recette'))}</td></tr>`).join('')}</table>
     ${notes.length ? `<p class="subnote">Adapté à vos allergies : ${esc(notes.join(' ; '))}</p>` : ''}
@@ -268,16 +283,28 @@ function recipeHTML(i, s) {
     ${ms.length > 1 ? `<div class="seg">${ms.map(k => `<button data-mode="${k}" data-rid="${r.id}" class="${k === mode ? 'on' : ''}">${k === 'cookeo' ? '🥘 ' : k === 'airfryer' ? '💨 ' : '🍳 '}${MODE_LABEL[k]}</button>`).join('')}</div>` : ''}
     ${modeNote(r, mode) ? `<p class="subnote">ℹ️ ${esc(modeNote(r, mode))}</p>` : ''}
     ${stepBlocks(r, mode).map(b => `${b.title ? `<p style="margin:10px 0 6px"><b>${esc(b.title)}</b></p>` : ''}<ol class="steps-list">${b.steps.map(e => `<li>${esc(scaleText(e, portions))}</li>`).join('')}</ol>`).join('')}
-    ${r.k ? `<div class="tip">💡 <b>Astuce enfants :</b> ${esc(r.k)}</div>` : ''}
-    ${extras.length ? `<div class="tip" style="background:#ECE8F7">♻️ Mettez les restes en boîte fermée au réfrigérateur dans les 2 heures après le repas.</div>` : ''}`;
+    ${r.k ? `<div class="tip">💡 <b>${r.t === 'dessert' ? 'Astuce' : 'Astuce enfants'} :</b> ${esc(r.k)}</div>` : ''}
+    ${r.t === 'dessert' ? '<p class="subnote">Temps indicatifs : chaque air fryer chauffe différemment, vérifiez quelques minutes avant la fin.</p>' : ''}
+    ${hasRestes ? `<div class="tip" style="background:#ECE8F7">♻️ Mettez les restes en boîte fermée au réfrigérateur dans les 2 heures après le repas.</div>` : ''}`;
 }
 function bindSteps(root) {
   root.querySelectorAll('.steps-list li').forEach(li => li.onclick = () => li.classList.toggle('done'));
   root.querySelectorAll('[data-mode]').forEach(b => b.onclick = () => {
     modeChoice[b.dataset.rid] = b.dataset.mode;
-    const holder = b.closest('[data-body]'), k = holder.dataset.body;
-    holder.innerHTML = recipeHTML(+k.slice(0, -1), k.slice(-1)); bindSteps(holder);
+    rerender(b);
   });
+  root.querySelectorAll('[data-por]').forEach(b => b.onclick = () => {
+    const holder = b.closest('[data-free]');
+    const [id, por] = holder.dataset.free.split('|');
+    holder.dataset.free = id + '|' + Math.min(20, Math.max(1, +por + +b.dataset.por));
+    rerender(b, holder);
+  });
+  function rerender(b, h) {
+    const holder = h || b.closest('[data-body],[data-free]');
+    if (holder.dataset.free) { const [id, por] = holder.dataset.free.split('|'); holder.innerHTML = recipeFree(id, +por); }
+    else { const k = holder.dataset.body; holder.innerHTML = recipeHTML(+k.slice(0, -1), k.slice(-1)); }
+    bindSteps(holder);
+  }
 }
 const capital = s => s.charAt(0).toUpperCase() + s.slice(1);
 
@@ -376,10 +403,12 @@ function renderRecettes(main) {
     <div class="section-title"><div><h2>Les recettes</h2><div class="muted small">${list.length} recettes, dans l'ordre du menu · touchez une étape pour la cocher</div></div>
       <div class="actions"><button class="btn small secondary" id="bPrint">🖨️ Imprimer</button><button class="btn small secondary" id="bWord">📄 Word</button></div></div>
     ${list.map((x, n) => `<details class="card recipe-card"><summary><span class="num">${n + 1}</span><span class="tt"><b>${esc(x.r.n)}</b><span class="muted small">${esc(dateLongue(parseISO(state.plan.days[x.i].date)))}, ${x.s === 'l' ? 'midi' : 'soir'} · ${x.r.prep + x.r.cuis} min</span></span><span class="chev">›</span></summary>
-      <div class="recipe-body" data-body="${x.i}${x.s}"></div></details>`).join('')}`;
+      <div class="recipe-body" data-body="${x.i}${x.s}"></div></details>`).join('')}
+    ${(state.extras || []).map((x, k) => `<details class="card recipe-card"><summary><span class="num">🍰</span><span class="tt"><b>${esc(RECETTES_BY_ID[x.id].n)}</b><span class="muted small">Dessert ajouté · ${RECETTES_BY_ID[x.id].prep + RECETTES_BY_ID[x.id].cuis} min</span></span><span class="chev">›</span></summary>
+      <div class="recipe-body" data-free="${x.id}|${x.portions}"></div></details>`).join('')}`;
   main.querySelectorAll('details').forEach(det => det.addEventListener('toggle', () => {
     const body = det.querySelector('.recipe-body');
-    if (det.open && !body.innerHTML) { const k = body.dataset.body; body.innerHTML = recipeHTML(+k.slice(0, -1), k.slice(-1)); bindSteps(body); }
+    if (det.open && !body.innerHTML) { if (body.dataset.free) { const [id, por] = body.dataset.free.split('|'); body.innerHTML = recipeFree(id, +por); } else { const k = body.dataset.body; body.innerHTML = recipeHTML(+k.slice(0, -1), k.slice(-1)); } bindSteps(body); }
   }));
   $('#bPrint').onclick = () => printDoc('recettes');
   $('#bWord').onclick = () => download(docRecettes(), 'Recettes');
@@ -393,12 +422,34 @@ function courseTitle(c) {
   const lab = c === 1 ? 'Courses n° 1' : c === 2 ? 'Courses n° 2' : 'Courses des 15 jours';
   return `${lab} : du ${dateLongue(da).toLowerCase()} au ${dateLongue(db).toLowerCase()}`;
 }
+/* Liste d'une course + desserts ajoutés à cette course */
+function listFor(c) {
+  const [a, b] = courseRange(c);
+  const list = shoppingList(state.plan, state.profile, a, b);
+  for (const x of (state.extras || [])) {
+    if (c !== 0 && x.course !== c) continue;
+    const r = RECETTES_BY_ID[x.id]; if (!r) continue;
+    for (const it of adaptedIngredients(r, state.profile, x.portions).list) {
+      const arr = list[it.cat] || list.ep;
+      const cur = arr.find(y => y.name === it.name && y.unit === it.unit);
+      if (cur) cur.qty += it.qty; else arr.push({ name: it.name, unit: it.unit, qty: it.qty, cat: it.cat, int: it.int, usedIn: [r.n] });
+    }
+  }
+  for (const cat in list) list[cat].sort((p, q) => p.name.localeCompare(q.name, 'fr'));
+  return list;
+}
 function itemQty(it) { return it.cat === 'pl' ? 'à vérifier' : fmtQty(it.qty, it.unit, it.int, 'courses'); }
 
+function extrasCard(c) {
+  const xs = (state.extras || []).map((x, k) => ({ ...x, k })).filter(x => c === 0 || x.course === c);
+  if (!xs.length) return '';
+  return `<div class="card"><h3 style="font-size:15px;color:var(--green);text-transform:uppercase;letter-spacing:.05em;margin-bottom:6px">🍰 Desserts ajoutés</h3>
+    ${xs.map(x => `<div class="item" style="cursor:default"><span class="nm">${esc(RECETTES_BY_ID[x.id].n)} <span class="muted small">(${x.portions} portions, courses ${x.course})</span></span><button class="btn ghost small" data-rmx="${x.k}">Retirer</button></div>`).join('')}</div>`;
+}
 function renderCourses(main) {
   const c = state.course || 1;
   const [a, b] = courseRange(c);
-  const list = shoppingList(state.plan, state.profile, a, b);
+  const list = listFor(c);
   const keyOf = it => state.plan.created + '|' + c + '|' + it.name + '|' + it.unit;
   let total = 0, done = 0;
   for (const cat in list) for (const it of list[cat]) { total++; if (state.checks[keyOf(it)]) done++; }
@@ -410,7 +461,9 @@ function renderCourses(main) {
       <div class="progress"><div style="width:${total ? done / total * 100 : 0}%"></div></div>
       <p class="small muted" style="margin:8px 0 0">Faire les courses en 2 fois garde les produits frais. Poisson frais : achetez-le au plus près du jour prévu, ou prenez-le surgelé.</p></div>
     ${RAYONS.map(([cat, label]) => list[cat].length ? `<div class="card rayon"><h3>${label}</h3>${list[cat].map(it => `<div class="item ${state.checks[keyOf(it)] ? 'done' : ''}" data-k="${esc(keyOf(it))}" role="checkbox" aria-checked="${!!state.checks[keyOf(it)]}" tabindex="0"><span class="box">✓</span><span class="nm">${esc(capital(it.name))}</span><span class="qt">${esc(itemQty(it))}</span></div>`).join('')}</div>` : '').join('')}
+    ${extrasCard(c)}
     <button class="btn secondary block" id="bUncheck">Tout décocher</button>`;
+  main.querySelectorAll('[data-rmx]').forEach(b => b.onclick = () => { state.extras.splice(+b.dataset.rmx, 1); save(); render(); });
   main.querySelectorAll('[data-c]').forEach(btn => btn.onclick = () => { state.course = +btn.dataset.c; save(); render(); });
   main.querySelectorAll('.item').forEach(el => {
     const fn = () => { const k = el.dataset.k; if (state.checks[k]) delete state.checks[k]; else state.checks[k] = 1; save(); renderCourses(main); };
@@ -424,14 +477,15 @@ function renderCourses(main) {
 /* ======================= Profil ======================= */
 function catalogStats() {
   const now = new Date(), hist = state.history || {};
-  const ok = RECETTES.filter(r => isCompatible(r, state.profile));
+  const ok = RECETTES.filter(r => r.t !== 'dessert' && isCompatible(r, state.profile));
+  const nd = RECETTES.filter(r => r.t === 'dessert' && isCompatible(r, state.profile)).length;
   const season = ok.filter(r => inSeason(r, now));
   const fresh = season.filter(r => isNew(r, hist, state.plan));
   const ck = state.profile.materiel.includes('cookeo') ? ok.filter(r => r.alt && r.alt.cookeo).length : 0;
   const af = state.profile.materiel.includes('airfryer') ? ok.filter(r => r.alt && r.alt.airfryer).length : 0;
   return `<b>${ok.length}</b> recettes adaptées à votre foyer, dont <b>${season.length}</b> de saison ce mois-ci et <b>${fresh.length}</b> encore jamais proposées.` +
     (ck ? ` ${ck} ont une version Cookeo.` : '') + (af ? ` ${af} ont une version air fryer.` : '') +
-    ` Chaque nouveau menu ne reprend aucun plat déjà proposé, tant qu'il reste des nouveautés de saison.`;
+    ` Chaque nouveau menu ne reprend aucun plat déjà proposé, tant qu'il reste des nouveautés de saison. Et ${nd} desserts à l'air fryer dans l'onglet Chercher.`;
 }
 function renderProfil(main) {
   const p = state.profile;
@@ -519,8 +573,7 @@ function docCoursesBody(courses) {
   let x = '';
   courses.forEach((c, n) => {
     if (n) x += D.pageBreak();
-    const [a, b] = courseRange(c);
-    const list = shoppingList(state.plan, state.profile, a, b);
+    const list = listFor(c);
     x += D.title('Liste de courses') + D.p([[courseTitle(c), { bold: true }]]) +
       D.p(`Pour ${householdSize(state.profile)} personnes, restes prévus compris.`, { run: { color: '6F665D' } });
     for (const [cat, label] of RAYONS) {
@@ -532,22 +585,32 @@ function docCoursesBody(courses) {
 }
 function docCourses(courses) { return Docx.build(docCoursesBody(courses)); }
 
+function docRecipe(r, portions, when, n) {
+  const D = Docx;
+  const { list, notes } = adaptedIngredients(r, state.profile, portions);
+  const mode = modeOf(r);
+  const meta = r.t === 'dessert'
+    ? ` · pour ${portions} portions · préparation ${r.prep} min · air fryer ${r.af[0]} °C, ${r.af[1]} min (au four : ${r.four[0]} °C, environ ${r.four[1]} min)`
+    : ` · pour ${portions} portions · préparation ${r.prep} min${r.cuis ? ' · cuisson ' + r.cuis + ' min' : ''} · légumes : ${r.leg} · féculent : ${r.fec}`;
+  return D.h1(`${n}. ${r.n}`) +
+    D.p([[when, { bold: true }], meta], { run: { color: '6F665D' } }) +
+    D.h2('Ingrédients') +
+    D.table(list.map(it => [capital(it.name), it.unit === 'pincee' ? '' : fmtQty(it.qty, it.unit, it.int, 'recette')]), [6900, 3000]) +
+    (notes.length ? D.p('Adapté à vos allergies : ' + notes.join(' ; '), { run: { italic: true, size: 10 } }) : '') +
+    D.h2('Étapes' + (mode !== 'classique' ? ' (version ' + MODE_LABEL[mode] + ')' : '')) +
+    stepBlocks(r, mode).map(b => (b.title ? D.p([[b.title, { bold: true }]]) : '') + b.steps.map((e, k) => D.p([[`${k + 1}.  `, { bold: true, color: 'B5502B' }], scaleText(e, portions)], { indent: 300 })).join('')).join('') +
+    (modeNote(r, mode) ? D.p(modeNote(r, mode), { run: { italic: true, size: 9 } }) : '') +
+    (r.k ? D.p([[r.t === 'dessert' ? 'Astuce : ' : 'Astuce enfants : ', { bold: true }], r.k]) : '');
+}
 function docRecettesBody() {
   const D = Docx;
   let x = D.title('Nos recettes pas à pas') + D.p(periodText(), { run: { color: '6F665D' } });
-  planRecipes().forEach(({ i, s, r }, n) => {
+  const pr = planRecipes();
+  pr.forEach(({ i, s, r }, n) => {
     const { portions } = portionsFor(state.plan, state.profile, i, s);
-    const { list, notes } = adaptedIngredients(r, state.profile, portions);
-    x += D.h1(`${n + 1}. ${r.n}`) +
-      D.p([[dateLongue(parseISO(state.plan.days[i].date)) + (s === 'l' ? ', midi' : ', soir'), { bold: true }], ` · pour ${portions} portions · préparation ${r.prep} min${r.cuis ? ' · cuisson ' + r.cuis + ' min' : ''} · légumes : ${r.leg} · féculent : ${r.fec}`], { run: { color: '6F665D' } }) +
-      D.h2('Ingrédients') +
-      D.table(list.map(it => [capital(it.name), it.unit === 'pincee' ? '' : fmtQty(it.qty, it.unit, it.int, 'recette')]), [6900, 3000]) +
-      (notes.length ? D.p('Adapté à vos allergies : ' + notes.join(' ; '), { run: { italic: true, size: 10 } }) : '') +
-      (() => { const mode = modeOf(r); return D.h2('Étapes' + (mode !== 'classique' ? ' (version ' + MODE_LABEL[mode] + ')' : '')) +
-        stepBlocks(r, mode).map(b => (b.title ? D.p([[b.title, { bold: true }]]) : '') + b.steps.map((e, k) => D.p([[`${k + 1}.  `, { bold: true, color: 'B5502B' }], scaleText(e, portions)], { indent: 300 })).join('')).join('') +
-        (modeNote(r, mode) ? D.p(modeNote(r, mode), { run: { italic: true, size: 9 } }) : ''); })() +
-      (r.k ? D.p([['Astuce enfants : ', { bold: true }], r.k]) : '');
+    x += docRecipe(r, portions, dateLongue(parseISO(state.plan.days[i].date)) + (s === 'l' ? ', midi' : ', soir'), n + 1);
   });
+  (state.extras || []).forEach((e, k) => { x += docRecipe(RECETTES_BY_ID[e.id], e.portions, 'Dessert ajouté', pr.length + k + 1); });
   return x;
 }
 function docRecettes() { return Docx.build(docRecettesBody()); }
@@ -572,7 +635,7 @@ function printDoc(what) {
   } else if (what === 'courses') {
     const cs = state.course === 0 ? [0] : [state.course || 1];
     html = cs.map(c => {
-      const [a, b] = courseRange(c); const list = shoppingList(state.plan, state.profile, a, b);
+      const list = listFor(c);
       return `<h1>Liste de courses</h1><p><b>${esc(courseTitle(c))}</b></p><div class="cols">${RAYONS.map(([cat, label]) => list[cat].length ? `<section><h2>${label}</h2><table>${list[cat].map(it => `<tr><td style="width:18pt">☐</td><td>${esc(capital(it.name))}</td><td style="text-align:right;white-space:nowrap"><b>${esc(itemQty(it))}</b></td></tr>`).join('')}</table></section>` : '').join('')}</div>`;
     }).join('<div class="pb"></div>');
   } else {

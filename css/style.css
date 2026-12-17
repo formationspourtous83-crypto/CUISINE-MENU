@@ -45,7 +45,7 @@ h1, h2, h3 { line-height: 1.25; margin: 0; }
 /* ---------- Navigation bas (mobile) ---------- */
 .bottomnav {
   position: fixed; bottom: 0; left: 0; right: 0; z-index: 20; background: #fff; border-top: 1px solid var(--line);
-  display: grid; grid-template-columns: repeat(4, 1fr); padding-bottom: env(safe-area-inset-bottom);
+  display: grid; grid-template-columns: repeat(5, 1fr); padding-bottom: env(safe-area-inset-bottom);
 }
 .bottomnav button {
   border: 0; background: none; height: var(--nav-h); display: flex; flex-direction: column; align-items: center; justify-content: center;
@@ -89,6 +89,7 @@ main { max-width: 980px; margin: 0 auto; padding: 16px 14px calc(var(--nav-h) + 
 .p-poisson { color: var(--c-poisson); background: var(--c-poisson-bg); }
 .p-oeuf { color: var(--c-oeuf); background: var(--c-oeuf-bg); }
 .p-vege { color: var(--c-vege); background: var(--c-vege-bg); }
+.p-dessert { color: #8A3B6B; background: #F7E6F0; }
 .p-restes { color: #5B4E8C; background: #ECE8F7; }
 .p-time { color: var(--muted); background: #F1ECE4; }
 .p-out { color: var(--muted); background: #F1ECE4; }
