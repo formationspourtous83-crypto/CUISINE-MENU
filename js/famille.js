@@ -21,7 +21,7 @@ function difficulte(r) {
 /* Tâches confiables aux enfants : [motif dans les étapes ou les ingrédients, âge minimum, texte] */
 const TACHES_ENFANTS = [
   [/lavez|salade verte|rincez/, 4, 'Laver les fruits et légumes, essorer la salade'],
-  [/œuf|oeuf/, 6, 'Casser les œufs dans un bol'],
+  [/(?<![a-zàâäéèêëîïôöùûüç])(œ|oe)ufs?/, 6, 'Casser les œufs dans un bol'],
   [/mélangez|fouettez|remuez|incorporez/, 4, 'Mélanger, fouetter (hors du feu)'],
   [/pesez|farine|sucre|levure|cuillère/, 6, 'Peser et verser les ingrédients'],
   [/parsemez|saupoudrez|couvrez d'emmental|emmental râpé|garnissez|répartissez/, 4, 'Parsemer et garnir (fromage, sucre, fruits…)'],

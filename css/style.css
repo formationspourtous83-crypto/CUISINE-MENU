@@ -244,6 +244,31 @@ h4 { margin: 6px 0 8px; font-size: 15px; text-transform: uppercase; letter-spaci
 .arch-day { padding: 8px 0; border-bottom: 1px solid var(--line); }
 html[data-taille="grand"] { zoom: 1.12; }
 html[data-taille="tresgrand"] { zoom: 1.25; }
+/* Stock */
+.stock-card { background: #F3F7F0; }
+.st-head { display: grid; grid-template-columns: 1fr 60px 60px 64px; gap: 6px; font-size: 11px; font-weight: 800; text-transform: uppercase; color: var(--muted); padding: 0 4px 4px 34px; text-align: right; }
+.st-head.sm { grid-template-columns: 1fr 56px 100px 60px; padding-left: 4px; }
+.st-row { display: grid !important; grid-template-columns: 26px minmax(0, 1fr) 60px 60px 64px; gap: 6px; align-items: center; padding-right: 2px; }
+.st-row .c-need, .st-row .c-st, .st-row .c-buy { text-align: right; font-size: 13px; }
+.st-row .c-buy { font-weight: 800; color: var(--green); }
+.item.st-row:not([data-k]) { grid-template-columns: minmax(0, 1fr) 56px 100px 60px; }
+.st-in { display: flex; align-items: center; gap: 3px; justify-content: flex-end; }
+.st-in input { width: 60px; min-height: 40px; border: 1.5px solid var(--line); border-radius: 8px; padding: 6px; font-size: 16px; text-align: right; }
+.st-in small { font-size: 10px; color: var(--muted); max-width: 34px; line-height: 1.1; }
+.st-have { display: flex; align-items: center; gap: 4px; justify-content: flex-end; font-size: 13px; }
+.st-have input { width: 22px; height: 22px; accent-color: var(--green); }
+/* Import de recettes */
+.import-card { border: 2px dashed #E3CDBE; }
+.rv-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 0 10px; }
+.rv-grid input { width: 100px; }
+.rv-body select, .rv-body input[type=text], .rv-body input[type=number] { min-height: 44px; border: 1.5px solid var(--line); border-radius: 10px; padding: 8px 10px; font-size: 16px; background: #fff; }
+.rv-body input[type=text] { width: 100%; }
+.rv-body select { width: 100%; }
+.optim { display: flex; gap: 10px; align-items: flex-start; padding: 8px 0; border-bottom: 1px solid var(--line); }
+.optim input { width: 22px; height: 22px; margin-top: 2px; flex: none; accent-color: var(--green); }
+.rv-edit { margin-top: 12px; background: #fff; border: 1px solid var(--line); border-radius: 12px; padding: 10px 12px; }
+.rv-edit summary { cursor: pointer; min-height: 32px; }
+.rv-edit textarea { width: 100%; min-height: 160px; margin: 4px 0 10px; font-size: 15px; border: 1.5px solid var(--line); border-radius: 10px; padding: 8px; }
 /* Mode cuisine */
 .cook { position: fixed; inset: 0; z-index: 80; background: var(--bg); overflow-y: auto; }
 .cook-in { max-width: 760px; margin: 0 auto; min-height: 100%; display: flex; flex-direction: column; padding: 14px 16px calc(16px + env(safe-area-inset-bottom)); }
@@ -290,4 +315,7 @@ html[data-taille="tresgrand"] { zoom: 1.25; }
   #print .menu1p td, #print .menu1p th { font-size: 8.5pt; padding: 2.5pt 4pt; line-height: 1.2; }
   #print .fam { background: #FFF8EC; border: 1px solid #E8D9BC; padding: 4pt 6pt; font-size: 9.5pt; }
   #print .ing td { padding: 2pt 6pt; }
+  #print .courses-p td, #print .courses-p th { font-size: 9.5pt; padding: 2.5pt 5pt; }
+  #print .courses-p .n { text-align: right; white-space: nowrap; width: 62pt; }
+  #print .courses-p section { break-inside: avoid; }
 }

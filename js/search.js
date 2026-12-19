@@ -53,7 +53,7 @@ function renderChercher(main) {
   const st = searchState, isD = st.mode === 'desserts';
   const apps = ['cookeo', 'thermomix', 'airfryer'].filter(a => state.profile.materiel.includes(a));
   if (!apps.includes(st.app)) st.app = 'tous';
-  const cats = ['Tous', 'Fruits rôtis', 'Crumbles', 'Muffins', 'Gâteaux', 'Biscuits', 'Feuilletés', 'Gourmandises'];
+  const cats = ['Tous', 'Fruits rôtis', 'Crumbles', 'Muffins', 'Gâteaux', 'Biscuits', 'Feuilletés', 'Gourmandises', ...(RECETTES.some(r => r.cat === 'Mes desserts') ? ['Mes desserts'] : [])];
   main.innerHTML = `
     <div class="section-title"><div><h2>Chercher une recette</h2><div class="muted small">Donnez 1 à 3 ingrédients et le temps dont vous disposez.</div></div></div>
     <div class="seg"><button data-sm="plats" class="${!isD ? 'on' : ''}">🍽️ Plats</button><button data-sm="desserts" class="${isD ? 'on' : ''}">🍰 Desserts air fryer</button></div>

@@ -13,6 +13,7 @@ function helpCard() {
       <li>Au moment de cuisiner, touchez <b>👩‍🍳 Cuisiner pas à pas</b> : une étape à la fois, en grand, avec minuteur.</li>
       <li>L'onglet <b>🛒 Courses</b> regroupe tout par rayon. Cochez au fur et à mesure, ou envoyez la liste par SMS.</li>
       <li><b>❤️ On adore</b> : la recette pourra revenir. <b>👎 Pas pour nous</b> : elle ne reviendra plus.</li>
+      <li>Vos recettes de famille : onglet <b>📖 Recettes</b>, puis <b>📄 Envoyer un PDF</b>. Dans <b>🛒 Courses</b>, <b>📦 Saisir mon stock</b> calcule ce qu'il reste à acheter.</li>
     </ol>
     <button class="btn small" id="bHelpOk">J'ai compris</button>
   </div>`;
@@ -151,9 +152,9 @@ async function shareList(c, list, keyOf) {
   let txt = `🛒 ${courseTitle(c)}\n(${householdSize(state.profile)} personnes)\n`;
   let n = 0;
   for (const [cat, label] of RAYONS) {
-    const items = list[cat].filter(it => !state.checks[keyOf(it)]);
+    const items = list[cat].filter(it => !state.checks[keyOf(it)] && toBuy(c, it) !== 0);
     if (!items.length) continue;
-    txt += `\n${label.toUpperCase()}\n` + items.map(it => `• ${capital(it.name)} : ${itemQty(it)}`).join('\n') + '\n';
+    txt += `\n${label.toUpperCase()}\n` + items.map(it => `• ${capital(it.name)} : ${buyTxt(c, it) || itemQty(it)}`).join('\n') + '\n';
     n += items.length;
   }
   const lib = libresFor(c).filter(l => !l.done);

@@ -63,3 +63,26 @@ Les données restent sur l'appareil (stockage local du navigateur) ; rien n'est 
 - **↶ Annuler** après chaque changement de menu, **taille du texte** réglable, **sauvegarde/restauration** de vos données.
 
 L'audit d'ergonomie complet est dans [docs/AUDIT-ERGONOMIE.md](docs/AUDIT-ERGONOMIE.md).
+
+## Vos recettes de famille (PDF)
+
+1. Onglet **📖 Recettes**, puis **📄 Envoyer un PDF**. Un PDF peut contenir plusieurs recettes. Vous pouvez aussi **coller le texte** d'une recette.
+2. Le PDF est lu **sur votre appareil**, sans envoi sur Internet. Le lecteur utilisé est pdf.js de Mozilla, sous licence Apache 2.0, dans `lib/pdfjs`.
+3. Pour chaque recette, l'application indique :
+   - si c'est un **dessert** et s'il est **idéal à faire avec les enfants** ;
+   - sa difficulté, les tâches de chaque enfant selon son âge, et la compatibilité avec vos allergies.
+4. Elle propose ensuite des **améliorations à cocher** :
+   - étapes découpées ;
+   - version air fryer calculée à partir du four ;
+   - salade ou pain ajoutés si le plat n'a pas de légume ou de féculent ;
+   - sucre réduit de 20 % (facultatif) ;
+   - astuce « avec les enfants ».
+5. **✅ Ajouter à mon catalogue** : la recette apparaît dans la recherche, peut entrer dans les menus, et s'imprime comme les autres.
+
+Limite : un PDF scanné (une photo de page) ne contient pas de texte lisible. Utilisez alors « Coller le texte ».
+
+## Stock et liste de courses
+
+- Imprimez la liste : les colonnes **Besoin**, **En stock** et **À acheter** sont prêtes à remplir à la main.
+- Ou touchez **📦 Saisir mon stock** et tapez ce que vous avez (ex. `500`, `1,2 kg`, `20 cl`). La colonne **À acheter** (= Besoin − En stock) se calcule toute seule.
+- Le stock saisi apparaît dans l'impression et dans le fichier Word. Les produits déjà en stock sont retirés de la liste envoyée par SMS.

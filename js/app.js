@@ -289,6 +289,7 @@ function recipeFree(id, portions) { return recipeCore(RECETTES_BY_ID[id], portio
 function dessertOvenNote(r) {
   if (r.t !== 'dessert') return '';
   const mat = state.profile.materiel;
+  if (!r.af || !r.four) return '';
   const txt = `Au four : préchauffez à ${r.four[0]} °C et comptez environ ${r.four[1]} min (repère : +20 °C et +25 % de temps par rapport à l'air fryer).`;
   return mat.includes('airfryer') ? `<p class="subnote">🔥 ${esc(txt)}</p>` : `<div class="notice warn">Vous n'avez pas d'air fryer. ${esc(txt)}</div>`;
 }
@@ -300,7 +301,7 @@ function recipeCore(r, portions, restesTxt, hasRestes, free) {
   const airNote = r.t !== 'dessert' && r.eq.some(g => g.includes('four') && g.includes('airfryer')) && !mat.includes('four') && mat.includes('airfryer') && mode !== 'airfryer'
     ? '<div class="notice">💨 À l\'air fryer : environ 20 °C de moins qu\'au four, cuisson en plusieurs fois si besoin. Surveillez, c\'est souvent un peu plus rapide.</div>' : '';
   return `
-    <div class="recipe-meta">${protPill(r.p)}<span class="pill p-time">🔪 ${r.prep} min</span>${r.cuis ? `<span class="pill p-time">🔥 ${r.cuis} min</span>` : ''}${r.leg ? `<span class="pill p-vege">${r.t === 'dessert' ? '🍎' : '🥦'} ${esc(r.leg)}</span>` : ''}${r.fec ? `<span class="pill p-oeuf">🍚 ${esc(r.fec)}</span>` : ''}${r.t === 'dessert' ? `<span class="pill p-time">💨 ${r.af[0]} °C</span>` : ''}</div>
+    <div class="recipe-meta">${protPill(r.p)}<span class="pill p-time">🔪 ${r.prep} min</span>${r.cuis ? `<span class="pill p-time">🔥 ${r.cuis} min</span>` : ''}${r.leg ? `<span class="pill p-vege">${r.t === 'dessert' ? '🍎' : '🥦'} ${esc(r.leg)}</span>` : ''}${r.fec ? `<span class="pill p-oeuf">🍚 ${esc(r.fec)}</span>` : ''}${r.t === 'dessert' && r.af ? `<span class="pill p-time">💨 ${r.af[0]} °C</span>` : ''}${r.perso ? '<span class="pill p-kids">📥 Ma recette</span>' : ''}</div>
     ${recipeTools(r)}
     ${free ? `<div class="notice" style="display:flex;align-items:center;gap:10px;flex-wrap:wrap"><b>Pour</b><span class="stepper"><button data-por="-1" aria-label="Moins">−</button><output>${portions}</output><button data-por="1" aria-label="Plus">+</button></span><b>portion${portions > 1 ? 's' : ''}</b></div>`
       : `<div class="notice"><b>Pour ${portions} portion${portions > 1 ? 's' : ''}</b>${esc(restesTxt)}</div>`}
@@ -458,6 +459,7 @@ function renderRecettes(main) {
   main.innerHTML = `
     <div class="section-title"><div><h2>Les recettes</h2><div class="muted small">${list.length} recettes, dans l'ordre du menu · touchez une étape pour la cocher</div></div>
       <div class="actions"><button class="btn small secondary" id="bPrint">🖨️ Imprimer</button><button class="btn small secondary" id="bWord">📄 Word</button></div></div>
+    ${mesRecettesCard()}
     ${list.map((x, n) => `<details class="card recipe-card"><summary><span class="num">${n + 1}</span><span class="tt"><b>${esc(x.r.n)}</b><span class="muted small">${esc(dateLongue(parseISO(state.plan.days[x.i].date)))}, ${x.s === 'l' ? 'midi' : 'soir'} · ${x.r.prep + x.r.cuis} min</span></span><span class="chev">›</span></summary>
       <div class="recipe-body" data-body="${x.i}${x.s}"></div></details>`).join('')}
     ${(state.extras || []).map((x, k) => `<details class="card recipe-card"><summary><span class="num">🍰</span><span class="tt"><b>${esc(RECETTES_BY_ID[x.id].n)}</b><span class="muted small">Dessert ajouté · ${RECETTES_BY_ID[x.id].prep + RECETTES_BY_ID[x.id].cuis} min</span></span><span class="chev">›</span></summary>
@@ -468,6 +470,7 @@ function renderRecettes(main) {
   }));
   $('#bPrint').onclick = () => printDoc('recettes');
   $('#bWord').onclick = () => download(docRecettes(), 'Recettes');
+  bindMesRecettes(main);
 }
 
 /* ======================= Courses ======================= */
@@ -496,6 +499,47 @@ function listFor(c) {
 }
 function itemQty(it) { return it.cat === 'pl' ? 'à vérifier' : fmtQty(it.qty, it.unit, it.int, 'courses'); }
 
+/* ---------- Stock : ce que j'ai déjà, et ce qu'il reste à acheter ---------- */
+function courseKey(c, it) { return state.plan.created + '|' + c + '|' + it.name + '|' + it.unit; }
+function stockOf(c, it) { const v = (state.stock || {})[courseKey(c, it)]; return v === undefined ? null : v; }
+/* null = stock non renseigné ; 0 = rien à acheter ; sinon quantité à acheter (même unité que le besoin) */
+function toBuy(c, it) {
+  const st = stockOf(c, it);
+  if (st === null) return null;
+  if (it.cat === 'pl') return st ? 0 : it.qty;
+  return Math.max(0, neededQty(it) - st);
+}
+/* Besoin arrondi comme il est affiché (ex. 270 g → 300 g), pour que Besoin − Stock = À acheter à l'œil */
+function neededQty(it) {
+  if (it.unit === 'g' || it.unit === 'ml') return it.qty >= 1000 ? ceilTo(it.qty, 50) : ceilTo(it.qty, it.qty < 100 ? 10 : 50);
+  if (it.unit === 'p') return Math.max(1, Math.ceil(it.qty - 1e-9));
+  return it.qty;
+}
+function stockTxt(c, it) {
+  const st = stockOf(c, it);
+  if (st === null) return '';
+  if (it.cat === 'pl') return st ? 'oui' : 'non';
+  return st === 0 ? '0' : fmtQty(st, it.unit, it.int, 'recette');
+}
+function buyTxt(c, it) {
+  const b = toBuy(c, it);
+  if (b === null) return '';
+  if (b <= 1e-9) return '✓ rien';
+  return it.cat === 'pl' ? 'à acheter' : fmtQty(b, it.unit, it.int, 'courses');
+}
+const UNIT_LABEL = { g: 'g', ml: 'ml', p: 'pièce(s)', cs: 'c. à soupe', cc: 'c. à café', pincee: 'pincée(s)' };
+function parseStock(v, unit) {
+  v = String(v || '').trim().toLowerCase();
+  if (!v) return null;
+  let n = parseFloat(v.replace(',', '.'));
+  if (isNaN(n) || n < 0) return null;
+  if (unit === 'g' && /kg|kilo/.test(v)) n *= 1000;
+  if (unit === 'ml' && /cl/.test(v)) n *= 10;
+  else if (unit === 'ml' && /(^|[\d\s])(l|litres?)\b/.test(v)) n *= 1000;
+  return n;
+}
+function hasStock(c) { const pre = state.plan.created + '|' + c + '|'; return Object.keys(state.stock || {}).some(k => k.startsWith(pre)); }
+
 function extrasCard(c) {
   const xs = (state.extras || []).map((x, k) => ({ ...x, k })).filter(x => c === 0 || x.course === c);
   if (!xs.length) return '';
@@ -506,17 +550,35 @@ function renderCourses(main) {
   const c = state.course || 1;
   const [a, b] = courseRange(c);
   const list = listFor(c);
-  const keyOf = it => state.plan.created + '|' + c + '|' + it.name + '|' + it.unit;
+  const keyOf = it => courseKey(c, it);
+  const sm = !!state.stockMode, showCols = sm || hasStock(c);
+  const isDone = it => state.checks[keyOf(it)] || toBuy(c, it) === 0;
   let total = 0, done = 0;
-  for (const cat in list) for (const it of list[cat]) { total++; if (state.checks[keyOf(it)]) done++; }
+  for (const cat in list) for (const it of list[cat]) { total++; if (isDone(it)) done++; }
+  const row = it => {
+    const k = keyOf(it), st = stockOf(c, it);
+    if (sm) {
+      const input = it.cat === 'pl'
+        ? `<label class="st-have"><input type="checkbox" data-sth="${esc(k)}" ${st ? 'checked' : ''}> j'en ai</label>`
+        : `<span class="st-in"><input type="text" inputmode="decimal" data-st="${esc(k)}" data-unit="${it.unit}" value="${st === null ? '' : String(st).replace('.', ',')}" placeholder="0" aria-label="Stock de ${esc(it.name)} en ${UNIT_LABEL[it.unit] || it.unit}"><small>${UNIT_LABEL[it.unit] || ''}</small></span>`;
+      return `<div class="item st-row"><span class="nm">${esc(capital(it.name))}</span><span class="c-need">${esc(itemQty(it))}</span>${input}<span class="c-buy" data-buy="${esc(k)}">${esc(buyTxt(c, it) || '—')}</span></div>`;
+    }
+    const cols = showCols ? `<span class="c-need">${esc(itemQty(it))}</span><span class="c-st">${esc(stockTxt(c, it) || '—')}</span><span class="c-buy">${esc(buyTxt(c, it) || itemQty(it))}</span>` : `<span class="qt">${esc(itemQty(it))}</span>`;
+    return `<div class="item ${isDone(it) ? 'done' : ''} ${showCols ? 'st-row' : ''}" data-k="${esc(k)}" role="checkbox" aria-checked="${!!isDone(it)}" tabindex="0"><span class="box">✓</span><span class="nm">${esc(capital(it.name))}</span>${cols}</div>`;
+  };
+  const head = showCols ? `<div class="st-head ${sm ? 'sm' : ''}"><span></span><span>Besoin</span><span>En stock</span><span>À acheter</span></div>` : '';
   main.innerHTML = `
     <div class="section-title"><div><h2>Liste de courses</h2><div class="muted small">Pour ${householdSize(state.profile)} personnes, restes prévus compris</div></div>
       <div class="actions"><button class="btn small secondary" id="bPrint">🖨️ Imprimer</button><button class="btn small secondary" id="bWord">📄 Word</button></div></div>
     <div class="seg"><button data-c="1" class="${c === 1 ? 'on' : ''}">Courses 1<br><span class="small">jours 1 à 7</span></button><button data-c="2" class="${c === 2 ? 'on' : ''}">Courses 2<br><span class="small">jours 8 à 15</span></button><button data-c="0" class="${c === 0 ? 'on' : ''}">Tout<br><span class="small">15 jours</span></button></div>
     <div class="card"><div style="display:flex;justify-content:space-between;gap:10px"><b>${esc(courseTitle(c))}</b><span class="muted small">${done}/${total}</span></div>
       <div class="progress"><div style="width:${total ? done / total * 100 : 0}%"></div></div>
-      <p class="small muted" style="margin:8px 0 0">Touchez un produit quand il est dans le chariot (ou si vous l'avez déjà). Faire les courses en 2 fois garde les produits frais. Poisson frais : achetez-le au plus près du jour prévu, ou prenez-le surgelé.</p></div>
-    ${RAYONS.map(([cat, label]) => list[cat].length ? `<div class="card rayon"><h3>${label}</h3>${list[cat].map(it => `<div class="item ${state.checks[keyOf(it)] ? 'done' : ''}" data-k="${esc(keyOf(it))}" role="checkbox" aria-checked="${!!state.checks[keyOf(it)]}" tabindex="0"><span class="box">✓</span><span class="nm">${esc(capital(it.name))}</span><span class="qt">${esc(itemQty(it))}</span></div>`).join('')}</div>` : '').join('')}
+      <p class="small muted" style="margin:8px 0 0">Touchez un produit quand il est dans le chariot. Faire les courses en 2 fois garde les produits frais. Poisson frais : achetez-le au plus près du jour prévu, ou prenez-le surgelé.</p></div>
+    <div class="card stock-card">
+      <b>📦 Ce que j'ai déjà en stock</b>
+      <p class="small" style="margin:6px 0 10px">${sm ? 'Indiquez ce que vous avez dans vos placards, frigo et congélateur (ex. <b>500</b> ou <b>1,2 kg</b>). La colonne <b>À acheter</b> se calcule toute seule.' : '1. Imprimez la liste : les colonnes « En stock » et « À acheter » sont prêtes à remplir à la main.<br>2. Ou saisissez votre stock ici : l\'application calcule ce qu\'il reste à acheter.'}</p>
+      <div class="actions"><button class="btn ${sm ? 'green' : ''}" id="bStock">${sm ? '✅ Terminer la saisie' : '📦 Saisir mon stock'}</button>${hasStock(c) ? '<button class="btn secondary" id="bStockClear">Effacer le stock</button>' : ''}</div></div>
+    ${RAYONS.map(([cat, label]) => list[cat].length ? `<div class="card rayon"><h3>${label}</h3>${head}${list[cat].map(row).join('')}</div>` : '').join('')}
     ${extrasCard(c)}
     ${libresCard(c)}
     <div class="actions"><button class="btn green" id="bShare">📤 Envoyer la liste (SMS, WhatsApp…)</button><button class="btn secondary" id="bUncheck">Tout décocher</button></div>`;
@@ -524,7 +586,24 @@ function renderCourses(main) {
   $('#bShare').onclick = () => shareList(c, list, keyOf);
   main.querySelectorAll('[data-rmx]').forEach(b => b.onclick = () => { state.extras.splice(+b.dataset.rmx, 1); save(); render(); });
   main.querySelectorAll('[data-c]').forEach(btn => btn.onclick = () => { state.course = +btn.dataset.c; save(); render(); });
-  main.querySelectorAll('.item').forEach(el => {
+  $('#bStock').onclick = () => { state.stockMode = !sm; save(); render(); if (!sm) toast('Saisissez vos quantités : « À acheter » se met à jour.'); };
+  if ($('#bStockClear')) $('#bStockClear').onclick = () => { const pre = state.plan.created + '|' + c + '|'; for (const k of Object.keys(state.stock || {})) if (k.startsWith(pre)) delete state.stock[k]; save(); render(); };
+  const findIt = k => { for (const cat in list) for (const it of list[cat]) if (keyOf(it) === k) return it; return null; };
+  main.querySelectorAll('[data-st]').forEach(inp => {
+    inp.oninput = () => {
+      const it = findIt(inp.dataset.st), v = parseStock(inp.value, inp.dataset.unit);
+      state.stock = state.stock || {};
+      if (v === null) delete state.stock[inp.dataset.st]; else state.stock[inp.dataset.st] = v;
+      save();
+      const cell = main.querySelector(`[data-buy="${CSS.escape(inp.dataset.st)}"]`); if (cell && it) cell.textContent = buyTxt(c, it) || '—';
+    };
+    inp.onkeydown = e => { if (e.key === 'Enter') { e.preventDefault(); const all = [...main.querySelectorAll('[data-st]')]; const nx = all[all.indexOf(inp) + 1]; if (nx) nx.focus(); else inp.blur(); } };
+  });
+  main.querySelectorAll('[data-sth]').forEach(cb => cb.onchange = () => {
+    state.stock = state.stock || {}; state.stock[cb.dataset.sth] = cb.checked ? 1 : 0; save();
+    const it = findIt(cb.dataset.sth), cell = main.querySelector(`[data-buy="${CSS.escape(cb.dataset.sth)}"]`); if (cell && it) cell.textContent = buyTxt(c, it) || '—';
+  });
+  main.querySelectorAll('.item[data-k]').forEach(el => {
     const fn = () => { const k = el.dataset.k; if (state.checks[k]) delete state.checks[k]; else state.checks[k] = 1; save(); renderCourses(main); };
     el.onclick = fn; el.onkeydown = e => { if (e.key === ' ' || e.key === 'Enter') { e.preventDefault(); fn(); } };
   });
@@ -598,7 +677,7 @@ function renderProfil(main) {
       if (!o || o.app !== 'lrdnf' || !o.data || !o.data.profile) throw new Error('format');
       if (!confirm('Remplacer les données de cet appareil par cette sauvegarde ?')) return;
       state = Object.assign({ tab: 'menu', course: 1, checks: {} }, o.data); state.tab = 'menu';
-      save(); applyTaille(); render(); toast('Sauvegarde restaurée.');
+      save(); applyTaille(); registerMesRecettes(); render(); toast('Sauvegarde restaurée.');
     }).catch(() => toast('Ce fichier n\'est pas une sauvegarde de l\'application.'));
   };
   if ($('#bInstall')) $('#bInstall').onclick = doInstall;
@@ -639,6 +718,7 @@ function mealText(i, s) {
     return { main: 'Restes : ' + src.map(x => x.r.n).join(' + '), sub: 'du ' + src.map(x => slotLabel(state.plan, x.i, x.s)).join(', ') };
   }
   const r = RECETTES_BY_ID[m.id];
+  if (!r) return { main: 'Recette supprimée', sub: '' };
   return { main: r.n, sub: PROT[r.p][0] + ' · ' + (r.prep + r.cuis) + ' min' };
 }
 
@@ -670,9 +750,10 @@ function docCoursesBody(courses) {
     const list = listFor(c);
     x += D.title('Liste de courses') + D.p([[courseTitle(c), { bold: true }]]) +
       D.p(`Pour ${householdSize(state.profile)} personnes, restes prévus compris.`, { run: { color: '6F665D' } });
+    x += D.p('Colonnes « En stock » et « À acheter » : remplissez-les à la main, ou saisissez votre stock dans l\'application pour qu\'elle calcule ce qu\'il reste à acheter.', { run: { size: 9, italic: true, color: '6F665D' } });
     for (const [cat, label] of RAYONS) {
       if (!list[cat].length) continue;
-      x += D.h2(label) + D.table(list[cat].map(it => ['☐', capital(it.name), itemQty(it)]), [600, 6300, 3000]);
+      x += D.h2(label) + D.table([['', 'Produit', 'Besoin', 'En stock', 'À acheter'], ...list[cat].map(it => [toBuy(c, it) === 0 ? '☑' : '☐', capital(it.name), itemQty(it), stockTxt(c, it), buyTxt(c, it)])], [450, 4300, 1700, 1700, 1750], { header: true });
     }
     const lib = libresFor(c);
     if (lib.length) x += D.h2('Mes ajouts') + D.table(lib.map(l => ['☐', capital(l.name), '']), [600, 6300, 3000]);
@@ -686,7 +767,7 @@ function docRecipe(r, portions, when, n) {
   const { list, notes } = adaptedIngredients(r, state.profile, portions);
   const fam = familleTexte(r, state.profile);
   const mode = modeOf(r);
-  const meta = r.t === 'dessert'
+  const meta = r.t === 'dessert' && r.af
     ? ` · pour ${portions} portions · préparation ${r.prep} min · air fryer ${r.af[0]} °C, ${r.af[1]} min (au four : ${r.four[0]} °C, environ ${r.four[1]} min)`
     : ` · pour ${portions} portions · préparation ${r.prep} min${r.cuis ? ' · cuisson ' + r.cuis + ' min' : ''} · légumes : ${r.leg} · féculent : ${r.fec}`;
   return D.h1(n ? `${n}. ${r.n}` : r.n) +
@@ -731,7 +812,7 @@ function printHTML(html) {
 function recipePrintHTML(r, portions, when, n) {
   const { list, notes } = adaptedIngredients(r, state.profile, portions);
   const mode = modeOf(r), fam = familleTexte(r, state.profile);
-  const meta = r.t === 'dessert'
+  const meta = r.t === 'dessert' && r.af
     ? `${portions} portions · préparation ${r.prep} min · air fryer ${r.af[0]} °C, ${r.af[1]} min (au four : ${r.four[0]} °C, environ ${r.four[1]} min)`
     : `${portions} portions · préparation ${r.prep} min${r.cuis ? ' · cuisson ' + r.cuis + ' min' : ''}`;
   return `<div class="recipe"><h2>${n ? n + '. ' : ''}${esc(r.n)}</h2><p class="muted">${when ? esc(when) + ' · ' : ''}${esc(meta)}</p>
@@ -749,7 +830,9 @@ function printMenuHTML() {
 }
 function printCoursesHTML(c) {
   const list = listFor(c), lib = libresFor(c);
-  return `<h1>Liste de courses</h1><p><b>${esc(courseTitle(c))}</b> · ${householdSize(state.profile)} personnes, restes compris</p><div class="cols">${RAYONS.map(([cat, label]) => list[cat].length ? `<section><h2>${label}</h2><table>${list[cat].map(it => `<tr><td style="width:14pt">☐</td><td>${esc(capital(it.name))}</td><td style="text-align:right;white-space:nowrap"><b>${esc(itemQty(it))}</b></td></tr>`).join('')}</table></section>` : '').join('')}
+  return `<div class="courses-p"><h1>Liste de courses</h1><p><b>${esc(courseTitle(c))}</b> · ${householdSize(state.profile)} personnes, restes compris</p>
+    <p class="muted">Remplissez « En stock » avec ce que vous avez déjà ; « À acheter » = Besoin − En stock.${hasStock(c) ? ' Les valeurs déjà saisies dans l\'application sont imprimées.' : ''}</p>
+    ${RAYONS.map(([cat, label]) => list[cat].length ? `<section><h2>${label}</h2><table><tr><th style="width:14pt"></th><th>Produit</th><th class="n">Besoin</th><th class="n">En stock</th><th class="n">À acheter</th></tr>${list[cat].map(it => `<tr><td>${toBuy(c, it) === 0 ? '☑' : '☐'}</td><td>${esc(capital(it.name))}</td><td class="n"><b>${esc(itemQty(it))}</b></td><td class="n">${esc(stockTxt(c, it))}</td><td class="n"><b>${esc(buyTxt(c, it))}</b></td></tr>`).join('')}</table></section>` : '').join('')}
     ${lib.length ? `<section><h2>Mes ajouts</h2><table>${lib.map(l => `<tr><td style="width:14pt">☐</td><td>${esc(capital(l.name))}</td></tr>`).join('')}</table></section>` : ''}</div>`;
 }
 function printRecettesHTML() {
@@ -784,4 +867,5 @@ if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
 
 function applyTaille() { document.documentElement.dataset.taille = state.taille || 'normal'; }
 applyTaille();
+registerMesRecettes();
 render();

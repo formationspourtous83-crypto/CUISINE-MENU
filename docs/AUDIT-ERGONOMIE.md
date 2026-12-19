@@ -45,8 +45,8 @@ Les priorités tiennent compte du bénéfice pour une famille et de l'effort de 
 
 ### Priorité 1 — fort bénéfice, faisable sans serveur
 
-1. **Ajouter ses propres recettes de famille.** C'est cohérent avec le nom de l'application. Il faut un formulaire simple (nom, ingrédients, étapes, photo prise avec le téléphone), et la recette entre dans les menus. *Effort : moyen.*
-2. **Placard / « j'ai déjà ».** Mémoriser les produits toujours présents (épices, huile, farine) pour qu'ils sortent de la liste. *Effort : faible à moyen.*
+1. ✅ *Réalisé (import PDF ou texte collé).* **Ajouter ses propres recettes de famille.** C'est cohérent avec le nom de l'application. Il faut un formulaire simple (nom, ingrédients, étapes, photo prise avec le téléphone), et la recette entre dans les menus. *Effort : moyen.*
+2. ✅ *Réalisé (colonnes Besoin / En stock / À acheter).* **Placard / « j'ai déjà ».** Mémoriser les produits toujours présents (épices, huile, farine) pour qu'ils sortent de la liste. *Effort : faible à moyen.*
 3. **Plus de versions Thermomix et Cookeo** : purées, risottos, desserts, compotes. *Effort : moyen (rédaction des recettes).*
 4. **Mode « batch cooking » du dimanche** : préparer en 2 heures une partie des repas de la semaine. *Effort : moyen.*
 
