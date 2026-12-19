@@ -74,6 +74,7 @@
   };
   const SL = 'sel, poivre';
   const AF = 'Temps indicatifs : vérifiez la cuisson quelques minutes avant la fin. Si le panier est petit, faites 2 fournées.';
+  const TM = 'Réglages indicatifs pour Thermomix TM5, TM6 ou TM7. Le bol contient 2,2 litres au maximum : si tout ne rentre pas, faites la recette en 2 fois. Gobelet en place, sauf indication contraire.';
   const CK = 'Temps indicatifs, à adapter selon votre modèle. Mettez toujours au moins 200 ml de liquide dans la cuve et ne dépassez pas le repère maximum.';
 
   const out = [];
@@ -116,7 +117,15 @@
             `Ajoutez les légumes, le curry, le lait de coco${pk === 'lentilles' ? ", les lentilles et {300 ml} d'eau" : pk === 'poischiches' ? ' et les pois chiches' : ''}. Fermez et lancez la cuisson sous pression ${meat ? 8 : pk === 'lentilles' ? 10 : 5} min.`,
             ...(fish ? ['Ouvrez, repassez en mode « Dorer », ajoutez le poisson et laissez cuire 4 min.'] : []),
             'Salez et servez avec le riz.'],
-          cookeoNote: CK
+          cookeoNote: CK,
+          thermomix: [S.riz.cook,
+            `${v.cut} ${p.cut}`.trim(),
+            "Mettez l'oignon coupé en 4 dans le bol : 5 s / vitesse 5. Raclez les parois avec la spatule.",
+            `Ajoutez l'huile${meat ? ' et la viande' : ''} : ${meat ? '5 min / 120 °C / sens inverse / vitesse cuillère' : '3 min / 120 °C / vitesse 1'}.`,
+            `Ajoutez les légumes, le curry et le lait de coco${pk === 'lentilles' ? ", les lentilles et {400 ml} d'eau" : pk === 'poischiches' ? ' et les pois chiches' : ''} : ${cuisson} min / 100 °C / sens inverse / vitesse cuillère.`,
+            ...(fish ? ['Ajoutez le poisson en gros morceaux : 5 min / 90 °C / sens inverse / vitesse cuillère.'] : []),
+            'Salez, goûtez et servez avec le riz.'],
+          thermomixNote: TM
         }
       });
     }
@@ -191,7 +200,14 @@
           'Enfournez 15 min, jusqu\'à ce que le dessus soit doré.'],
         alt: {
           airfryer: ['Suivez les étapes 2 à 5 de la recette classique, dans un plat qui rentre dans le panier.', "Faites gratiner à l'air fryer 12 min à 180 °C."],
-          airfryerNote: AF
+          airfryerNote: AF,
+          thermomix: ['Préchauffez le four à 200 °C.',
+            `${v.cut} Faites cuire les pâtes et les légumes ensemble 8 min dans l'eau bouillante salée, puis égouttez.`,
+            ...(pk === 'poulet' ? ['Coupez le poulet en dés et faites-le dorer 6 min dans une poêle.'] : p.cut ? [p.cut] : []),
+            'Béchamel au Thermomix : mettez le lait, la farine, le beurre, le sel et la muscade dans le bol : 7 min / 90 °C / vitesse 4.',
+            `Mélangez pâtes, légumes${pk === 'fromage' ? '' : ', ' + (pk === 'jambon' ? 'jambon' : pk === 'thon' ? 'thon' : 'poulet')} et béchamel dans un plat. Couvrez d'emmental.`,
+            'Enfournez 15 min, jusqu\'à ce que le dessus soit doré.'],
+          thermomixNote: TM
         }
       });
     }
@@ -210,7 +226,7 @@
       const vIng = [v.ing, SOUPV[vk], v.u];
       const extraV = vk === 'panais' ? [['carotte', 400, 'g']] : [];
       add({
-        id: ids('veloute', vk, acc.k), n: `Velouté ${v.de} ${acc.n}`.replace(' ,', ','), t: 'soir', p: acc.p, prep: 15, cuis: 25, eq: [['plaques'], ['mixeur']],
+        id: ids('veloute', vk, acc.k), n: `Velouté ${v.de} ${acc.n}`.replace(' ,', ','), t: 'soir', p: acc.p, prep: 15, cuis: 25, eq: [['plaques'], ['mixeur', 'thermomix']],
         leg: legOf(v) + (extraV.length ? ', Carottes' : ''), fec: acc.fec, fam: 'soupe', m: v.m,
         i: [vIng, ...extraV, ['pomme de terre', 400, 'g'], ['oignon', 1, 'p'], ['bouillon de légumes (cube)', 1, 'p'], ['crème fraîche légère', 100, 'ml'], ...acc.ing],
         e: [`${v.cut} Épluchez les pommes de terre et coupez-les en cubes. Émincez l'oignon.`,
@@ -225,7 +241,13 @@
             "Ajoutez les légumes, les pommes de terre, le cube et de l'eau juste à hauteur, sans dépasser le repère maximum. Fermez et lancez la cuisson sous pression 15 min.",
             acc.step,
             'Mixez la soupe avec la crème, salez, poivrez et servez.'],
-          cookeoNote: CK
+          cookeoNote: CK,
+          thermomix: [`${v.cut} Épluchez les pommes de terre et coupez-les en cubes.`,
+            "Mettez l'oignon coupé en 4 dans le bol : 5 s / vitesse 5. Ajoutez un filet d'huile : 3 min / 120 °C / vitesse 1.",
+            "Ajoutez les légumes, les pommes de terre, le cube et de l'eau juste à hauteur, sans dépasser le repère 2,2 L : 25 min / 100 °C / vitesse 1.",
+            acc.step,
+            'Ajoutez la crème et mixez 1 min en montant progressivement de la vitesse 5 à la vitesse 10. Salez, poivrez et servez.'],
+          thermomixNote: TM
         }
       });
     }
@@ -364,7 +386,14 @@
           `Ajoutez les légumes, le cube, les herbes et {400 ml} d'eau. Fermez et lancez la cuisson sous pression ${pd.ck} min.`,
           s.cook,
           'Servez avec une salade verte.'],
-        cookeoNote: CK
+        cookeoNote: CK,
+        thermomix: [`Coupez la viande en morceaux si besoin. ${v1.cut} ${v2.cut}`,
+          "Mettez les oignons coupés en 4 dans le bol : 5 s / vitesse 5. Ajoutez l'huile : 3 min / 120 °C / vitesse 1.",
+          "Ajoutez la viande et la farine : 5 min / 120 °C / sens inverse / vitesse cuillère.",
+          `Ajoutez les légumes, le cube, les herbes et {400 ml} d'eau : ${Math.max(40, pd.cl)} min / 98 °C / sens inverse / vitesse cuillère, gobelet retiré et panier de cuisson posé sur le couvercle (pour éviter les projections).`,
+          s.cook,
+          'Servez avec une salade verte.'],
+        thermomixNote: TM + ' Pour 6 portions, le bol est très plein : faites la recette en 2 fois, ou réduisez à 4 portions.'
       }
     });
   }));

@@ -40,7 +40,7 @@ function hasTerm(r, term) {
   }));
 }
 
-let searchState = { mode: 'plats', terms: ['', '', ''], time: 30, season: true, cat: 'Tous', page: 0 };
+let searchState = { mode: 'plats', terms: ['', '', ''], time: 30, season: true, cat: 'Tous', page: 0, app: 'tous', kids: false, easy: false };
 const TIMES = [[15, '15 min'], [30, '30 min'], [45, '45 min'], [60, '1 h'], [0, 'Peu importe']];
 
 function suggestionsList() {
@@ -51,6 +51,8 @@ function suggestionsList() {
 
 function renderChercher(main) {
   const st = searchState, isD = st.mode === 'desserts';
+  const apps = ['cookeo', 'thermomix', 'airfryer'].filter(a => state.profile.materiel.includes(a));
+  if (!apps.includes(st.app)) st.app = 'tous';
   const cats = ['Tous', 'Fruits rôtis', 'Crumbles', 'Muffins', 'Gâteaux', 'Biscuits', 'Feuilletés', 'Gourmandises'];
   main.innerHTML = `
     <div class="section-title"><div><h2>Chercher une recette</h2><div class="muted small">Donnez 1 à 3 ingrédients et le temps dont vous disposez.</div></div></div>
@@ -63,14 +65,20 @@ function renderChercher(main) {
         <datalist id="ingList">${suggestionsList().map(n => `<option value="${esc(n)}">`).join('')}</datalist></div>
       <div class="field"><span class="label">Temps disponible</span>
         <div class="seg" style="margin:0">${TIMES.map(([v, l]) => `<button data-time="${v}" class="${st.time === v ? 'on' : ''}">${l}</button>`).join('')}</div></div>
+      ${!isD && apps.length ? `<div class="field"><span class="label">Avec mon appareil</span><div class="chips">${[['tous', 'Peu importe'], ...apps.map(a => [a, MODE_ICON[a] + ' ' + MODE_LABEL[a]])].map(([k, l]) => `<button data-app="${k}" class="${st.app === k ? 'on' : ''}">${l}</button>`).join('')}</div></div>` : ''}
       ${isD ? `<div class="field"><span class="label">Catégorie</span><div class="actions">${cats.map(c => `<button class="btn small ${st.cat === c ? '' : 'secondary'}" data-cat="${esc(c)}">${esc(c)}</button>`).join('')}</div></div>` : ''}
-      <label style="display:flex;gap:10px;align-items:center;font-weight:600"><input type="checkbox" id="sSeason" ${st.season ? 'checked' : ''} style="width:22px;height:22px"> Produits de saison uniquement</label>
+      <label class="check"><input type="checkbox" id="sKids" ${st.kids ? 'checked' : ''}> 👧 Idéal à faire avec les enfants</label>
+      <label class="check"><input type="checkbox" id="sEasy" ${st.easy ? 'checked' : ''}> ●○○ Très facile uniquement</label>
+      <label class="check"><input type="checkbox" id="sSeason" ${st.season ? 'checked' : ''}> 🌱 Produits de saison uniquement</label>
     </div>
     <div id="results"></div>`;
   main.querySelectorAll('[data-sm]').forEach(b => b.onclick = () => { st.mode = b.dataset.sm; st.terms = ['', '', '']; st.cat = 'Tous'; st.page = 0; if (st.mode === 'desserts' && st.time === 30) st.time = 0; renderChercher(main); });
   main.querySelectorAll('[data-time]').forEach(b => b.onclick = () => { st.time = +b.dataset.time; st.page = 0; renderChercher(main); });
   main.querySelectorAll('[data-cat]').forEach(b => b.onclick = () => { st.cat = b.dataset.cat; st.page = 0; renderChercher(main); });
   $('#sSeason').onchange = e => { st.season = e.target.checked; st.page = 0; renderResults(); };
+  $('#sKids').onchange = e => { st.kids = e.target.checked; st.page = 0; renderResults(); };
+  $('#sEasy').onchange = e => { st.easy = e.target.checked; st.page = 0; renderResults(); };
+  main.querySelectorAll('[data-app]').forEach(b => b.onclick = () => { st.app = b.dataset.app; st.page = 0; renderChercher(main); });
   let timer;
   main.querySelectorAll('[data-term]').forEach(inp => {
     inp.oninput = () => { st.terms[+inp.dataset.term] = inp.value; st.page = 0; clearTimeout(timer); timer = setTimeout(renderResults, 250); };
@@ -89,7 +97,10 @@ function searchRecipes() {
     if (isD && st.cat !== 'Tous' && r.cat !== st.cat) continue;
     if (st.time && r.prep + r.cuis > st.time) continue;
     if (st.season && !inSeason(r, now)) continue;
-    if (!isCompatible(r, state.profile)) continue;
+    if (!isCompatible(r, state.profile) || noteOf(r.id) < 0) continue;
+    if (!isD && st.app !== 'tous' && !(r.alt && r.alt[st.app])) continue;
+    if (st.kids && avecEnfants(r, state.profile.enfants).niv < 3) continue;
+    if (st.easy && difficulte(r).niv > 1) continue;
     const hits = terms.filter(t => hasTerm(r, t));
     if (terms.length && !hits.length) continue;
     res.push({ r, hits, fresh: !hist[r.id] });
@@ -104,7 +115,7 @@ function renderResults() {
   const box = $('#results'); if (!box) return;
   const st = searchState, isD = st.mode === 'desserts';
   const { terms, res } = searchRecipes();
-  if (!isD && !terms.length) {
+  if (!isD && !terms.length && st.app === 'tous' && !st.kids && !st.easy) {
     box.innerHTML = `<div class="notice">Tapez par exemple <b>poulet</b>, <b>courgette</b> ou <b>riz</b> : les recettes qui les utilisent s'affichent, adaptées à votre foyer.</div>`;
     return;
   }
@@ -115,7 +126,7 @@ function renderResults() {
   for (const x of shown) {
     if (terms.length > 1 && x.hits.length !== last) { last = x.hits.length; html += `<h3 style="font-size:15px;color:var(--green);margin:14px 0 8px">${groupTitle(last)}</h3>`; }
     const r = x.r;
-    html += `<button class="alt" data-rid="${r.id}"><span class="t">${esc(r.n)}<br><span class="small muted">${isD ? esc(r.cat) + (r.leg ? ' · ' + esc(r.leg) : '') : esc(r.leg + ' · ' + r.fec)}${x.fresh || isD ? '' : ' · déjà proposé'}</span></span>${isD ? '' : protPill(r.p)}${timePill(r)}</button>`;
+    html += `<button class="alt" data-rid="${r.id}"><span class="t">${noteOf(r.id) > 0 ? '❤️ ' : ''}${esc(r.n)}<br><span class="small muted">${isD ? esc(r.cat) + (r.leg ? ' · ' + esc(r.leg) : '') : esc(r.leg + ' · ' + r.fec)}${x.fresh || isD ? '' : ' · déjà proposé'}</span></span>${isD ? '' : protPill(r.p)}${timePill(r)}${extraPills(r)}</button>`;
   }
   if (res.length > shown.length) html += `<button class="btn secondary block" id="sMore">Voir plus de recettes</button>`;
   box.innerHTML = html;
@@ -157,12 +168,13 @@ function chooseSlot(id) {
     const info = () => { const i = +root.querySelector('#slDay').value; root.querySelector('#slInfo').textContent = 'Repas actuel : ' + mealText(i, slot).main; };
     root.querySelectorAll('[data-sl]').forEach(b => b.onclick = () => { slot = b.dataset.sl; root.querySelectorAll('[data-sl]').forEach(x => x.classList.toggle('on', x === b)); info(); });
     root.querySelector('#slDay').onchange = info; info();
+    const undo = snapshot();
     root.querySelector('#slGo').onclick = () => {
       const i = +root.querySelector('#slDay').value, m = plan.days[i][slot];
       if (m.kind === 'recipe' && m.id) { state.history = state.history || {}; state.history[m.id] = plan.start; }
       m.kind = 'recipe'; m.id = id; delete m.from;
       if (!m.t) m.t = slot === 'l' ? 'midi' : 'soir';
-      save(); close(); state.tab = 'menu'; render(); toast('Recette mise au menu. La liste de courses est recalculée.');
+      save(); close(); state.tab = 'menu'; render(); toast('Recette mise au menu. La liste de courses est recalculée.', undo);
     };
   });
 }

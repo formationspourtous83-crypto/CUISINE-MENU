@@ -142,11 +142,12 @@ textarea { min-height: 80px; resize: vertical; }
 .meal { display: flex; align-items: stretch; border-bottom: 1px solid var(--line); }
 .meal:last-child { border-bottom: 0; }
 .meal .when { width: 58px; flex: none; display: flex; align-items: center; justify-content: center; font-size: 12px; font-weight: 800; color: var(--muted); text-transform: uppercase; letter-spacing: .04em; }
-.meal .what { flex: 1; padding: 10px 6px 10px 0; border: 0; background: none; text-align: left; min-height: 64px; }
+.meal .what { flex: 1; min-width: 0; padding: 10px 6px 10px 0; border: 0; background: none; text-align: left; min-height: 64px; }
 .meal .what .t { font-weight: 700; display: block; }
 .meal .what .m { display: flex; flex-wrap: wrap; gap: 5px; margin-top: 5px; }
 .meal .what:hover .t { color: var(--brand); }
-.meal .swap { flex: none; width: 52px; border: 0; background: none; color: var(--muted); font-size: 20px; }
+.meal .swap { flex: none; width: 60px; border: 0; background: none; color: var(--muted); font-size: 20px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 0; border-left: 1px solid var(--line); }
+.meal .swap small { font-size: 11px; font-weight: 700; }
 .meal .swap:hover { color: var(--brand); background: var(--brand-soft); }
 
 /* ---------- Recettes ---------- */
@@ -198,13 +199,75 @@ h4 { margin: 6px 0 8px; font-size: 15px; text-transform: uppercase; letter-spaci
 .modal-head { display: flex; align-items: flex-start; gap: 10px; margin-bottom: 12px; }
 .modal-head h2 { flex: 1; font-size: 20px; }
 .modal-head .close { border: 0; background: #EFE9E0; width: 40px; height: 40px; border-radius: 50%; font-size: 18px; flex: none; }
-.alt { display: flex; align-items: center; gap: 10px; width: 100%; text-align: left; background: #fff; border: 1.5px solid var(--line); border-radius: 12px; padding: 12px; margin-bottom: 8px; }
+.alt { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; width: 100%; text-align: left; background: #fff; border: 1.5px solid var(--line); border-radius: 12px; padding: 12px; margin-bottom: 8px; }
 .alt:hover { border-color: var(--brand); }
-.alt .t { font-weight: 700; flex: 1; }
+.alt .t { font-weight: 700; flex: 1 1 100%; min-width: 0; }
+.pill { max-width: 100%; white-space: normal; }
 .toast { position: fixed; left: 50%; bottom: calc(var(--nav-h) + 20px + env(safe-area-inset-bottom)); transform: translateX(-50%); background: var(--ink); color: #fff; padding: 12px 18px; border-radius: 12px; z-index: 60; font-weight: 600; box-shadow: var(--shadow); max-width: 90vw; text-align: center; }
 
 /* ---------- Impression ---------- */
 #print { display: none; }
+/* ---------- Ajouts : aide, aujourd'hui, famille, outils ---------- */
+.chips { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 12px; }
+.chips button { border: 1.5px solid var(--line); background: #fff; border-radius: 999px; padding: 8px 12px; font-weight: 700; font-size: 14px; min-height: 40px; color: var(--ink); }
+.chips button.on { background: var(--brand); border-color: var(--brand); color: #fff; }
+.check { display: flex; gap: 10px; align-items: center; font-weight: 600; margin-top: 8px; min-height: 36px; }
+.check input { width: 22px; height: 22px; accent-color: var(--brand); }
+.help { border: 2px solid var(--brand-soft); }
+.help h3 { margin: 0 0 6px; }
+.help ol { margin: 0 0 12px; padding-left: 20px; }
+.help li { margin-bottom: 6px; }
+.today { border-left: 5px solid var(--brand); }
+.today h3 { margin: 0 0 8px; }
+.today-row { display: flex; align-items: center; gap: 10px; padding: 8px 0; border-top: 1px solid var(--line); }
+.today-row .when { width: 44px; font-weight: 800; color: var(--brand); font-size: 13px; text-transform: uppercase; }
+.today-what { flex: 1; text-align: left; border: 0; background: none; padding: 4px 0; font-size: 15px; color: var(--ink); }
+.famille { background: #FFF8EC; border: 1px solid #F1E2C6; border-radius: 12px; padding: 12px 14px; margin: 12px 0; }
+.fam-row { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin-bottom: 4px; }
+.fam-k { font-size: 12px; font-weight: 800; text-transform: uppercase; letter-spacing: .04em; color: var(--muted); min-width: 130px; }
+.dots { letter-spacing: 2px; color: var(--brand); }
+.fam-list { margin: 6px 0 0; padding-left: 20px; }
+.fam-list li { margin-bottom: 3px; }
+.p-diff { color: var(--brand); background: var(--brand-soft); letter-spacing: 1px; }
+.p-kids { color: #6B4FA0; background: #EFE8FA; }
+.rtools { display: flex; flex-wrap: wrap; gap: 6px; margin: 4px 0 12px; }
+.rtools .btn.small { min-height: 40px; padding: 8px 12px; }
+.rtools .on-like { background: #FCE4EC; border-color: #F4A7BF; }
+.rtools .on-nope { background: #EEE; border-color: #BBB; }
+.exprow { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 10px 0; border-bottom: 1px solid var(--line); }
+.exbtns { display: flex; gap: 6px; flex: none; }
+.exbtns .btn { min-width: 48px; font-size: 18px; }
+.addlib { display: flex; gap: 8px; margin-top: 10px; }
+.addlib input { flex: 1; min-height: 48px; border: 1.5px solid var(--line); border-radius: 12px; padding: 10px 12px; font-size: 16px; }
+.toast-btn { margin-left: 10px; background: #fff; color: var(--ink); border: 0; border-radius: 8px; padding: 6px 10px; font-weight: 800; }
+.linkbtn { border: 0; background: none; padding: 0; color: var(--brand); text-decoration: underline; font-size: inherit; text-align: left; }
+.arch-day { padding: 8px 0; border-bottom: 1px solid var(--line); }
+html[data-taille="grand"] { zoom: 1.12; }
+html[data-taille="tresgrand"] { zoom: 1.25; }
+/* Mode cuisine */
+.cook { position: fixed; inset: 0; z-index: 80; background: var(--bg); overflow-y: auto; }
+.cook-in { max-width: 760px; margin: 0 auto; min-height: 100%; display: flex; flex-direction: column; padding: 14px 16px calc(16px + env(safe-area-inset-bottom)); }
+.cook-head { display: flex; justify-content: space-between; align-items: center; gap: 10px; }
+.cook-head .close { border: 0; background: #EFE9E0; border-radius: 999px; width: 48px; height: 48px; font-size: 20px; flex: none; }
+.cook-progress { height: 8px; background: #EFE9E0; border-radius: 99px; margin: 12px 0; overflow: hidden; }
+.cook-progress div { height: 100%; background: var(--green); }
+.cook-body { flex: 1; }
+.cook-step-n { color: var(--brand); font-weight: 800; text-transform: uppercase; font-size: 14px; letter-spacing: .05em; }
+.cook-text { font-size: clamp(22px, 5.2vw, 32px); line-height: 1.35; font-weight: 600; margin: 6px 0 20px; }
+.cook-q { font-size: 26px; margin: 4px 0 12px; }
+.cook-ing { list-style: none; padding: 0; margin: 0; }
+.cook-ing li { border-bottom: 1px solid var(--line); }
+.cook-ing label { display: flex; gap: 12px; align-items: center; padding: 10px 2px; font-size: 18px; }
+.cook-ing input { width: 24px; height: 24px; accent-color: var(--green); }
+.cook-ing span { flex: 1; }
+.cook-timer-btn { font-size: 18px; }
+.cook-timer { background: var(--ink); color: #fff; border-radius: 12px; padding: 10px 14px; font-size: 22px; font-weight: 800; display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin-bottom: 10px; }
+.cook-timer.ring { background: var(--brand); animation: blink 1s infinite; }
+@keyframes blink { 50% { opacity: .6; } }
+.cook-nav { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 8px; position: sticky; bottom: 0; background: var(--bg); padding-top: 10px; }
+.cook-nav .btn { min-height: 58px; font-size: 17px; }
+
+@page { size: A4; margin: 12mm; }
 @media print {
   body { background: #fff; }
   body > *:not(#print) { display: none !important; }
@@ -222,4 +285,9 @@ h4 { margin: 6px 0 8px; font-size: 15px; text-transform: uppercase; letter-spaci
   #print .cols { columns: 2; column-gap: 18pt; }
   #print .cols section { break-inside: avoid; }
   #print .muted { color: #555; }
+  #print .menu1p h1 { font-size: 16pt; margin: 0 0 2pt; }
+  #print .menu1p p { margin: 2pt 0 6pt; font-size: 9pt; }
+  #print .menu1p td, #print .menu1p th { font-size: 8.5pt; padding: 2.5pt 4pt; line-height: 1.2; }
+  #print .fam { background: #FFF8EC; border: 1px solid #E8D9BC; padding: 4pt 6pt; font-size: 9.5pt; }
+  #print .ing td { padding: 2pt 6pt; }
 }

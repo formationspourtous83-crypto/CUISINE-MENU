@@ -49,3 +49,17 @@ Les données restent sur l'appareil (stockage local du navigateur) ; rien n'est 
 - Sans ingrédient saisi, l'application vous propose des idées ; avec « pomme », « chocolat »…, elle filtre.
 - Chaque dessert indique aussi la version au four (repère : +20 °C et +25 % de temps). Les temps sont indicatifs : chaque air fryer chauffe différemment, surveillez la première fois.
 - **🛒 Ajouter aux courses 1 ou 2** : les ingrédients du dessert s'ajoutent à la liste de courses, et la recette apparaît dans l'onglet Recettes et dans l'export Word.
+
+## Nouveautés : cuisiner en famille, imprimer, Thermomix
+
+- **Carte « Aujourd'hui »** en haut du menu, et un encadré « Comment ça marche ? » pour démarrer.
+- **👩‍🍳 Cuisiner pas à pas** : une étape à la fois, en grand, écran allumé, minuteur et lecture à voix haute.
+- **Difficulté et enfants** : sous les ingrédients, chaque recette indique sa difficulté et ce que chaque enfant peut faire selon son âge.
+- **❤️ On adore / 👎 Pas pour nous** : les préférées peuvent revenir, les autres ne reviennent plus.
+- **Imprimer ou Word** : chaque recette seule, le menu (sur 1 page), les courses 1 ou 2, toutes les recettes, ou tout.
+- **Mes menus précédents** : les 6 derniers menus, à revoir ou à imprimer.
+- **Courses** : ajoutez vos articles (café, lessive…) et envoyez la liste par SMS ou WhatsApp.
+- **Thermomix** : versions Thermomix des curry, veloutés, mijotés et gratins. Filtre « Avec mon appareil » dans Chercher et Changer.
+- **↶ Annuler** après chaque changement de menu, **taille du texte** réglable, **sauvegarde/restauration** de vos données.
+
+L'audit d'ergonomie complet est dans [docs/AUDIT-ERGONOMIE.md](docs/AUDIT-ERGONOMIE.md).

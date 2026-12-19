@@ -20,7 +20,8 @@ const MATERIEL = [
   ['microondes', 'Micro-ondes', '📻'],
   ['airfryer', 'Air fryer', '💨'],
   ['mixeur', 'Mixeur / blender', '🌀'],
-  ['cookeo', 'Cookeo / multicuiseur', '🥘']
+  ['cookeo', 'Cookeo / multicuiseur', '🥘'],
+  ['thermomix', 'Thermomix / robot cuiseur', '🤖']
 ];
 
 const ALLERGIES = [

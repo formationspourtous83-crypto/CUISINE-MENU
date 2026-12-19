@@ -64,7 +64,7 @@ const Docx = (() => {
     let pp = '';
     if (o.style) pp += `<w:pStyle w:val="${o.style}"/>`;
     if (o.keepNext) pp += '<w:keepNext/>';
-    if (o.spaceAfter !== undefined) pp += `<w:spacing w:after="${o.spaceAfter}"/>`;
+    if (o.spaceAfter !== undefined) pp += `<w:spacing w:after="${o.spaceAfter}"${o.line ? ` w:line="${o.line}" w:lineRule="auto"` : ''}/>`;
     if (o.indent) pp += `<w:ind w:left="${o.indent}" w:hanging="300"/>`;
     if (o.align) pp += `<w:jc w:val="${o.align}"/>`;
     const runs = (Array.isArray(content) ? content : [content]).map(c => Array.isArray(c) ? run(c[0], c[1]) : run(c, o.run || {})).join('');
@@ -83,13 +83,13 @@ const Docx = (() => {
       const tc = cells.map((c, ci) => {
         const shade = isHead ? '<w:shd w:val="clear" w:color="auto" w:fill="E8F0E3"/>' : (o.zebra && ri % 2 === 0 ? '<w:shd w:val="clear" w:color="auto" w:fill="FAF7F2"/>' : '');
         const lines = (c && c.lines) ? c.lines : [c];
-        const paras = lines.map(l => p(l, { spaceAfter: 40, run: isHead ? { bold: true } : {} })).join('');
+        const paras = lines.map(l => p(l, { spaceAfter: 0, line: o.compact ? 228 : 0, run: isHead ? { bold: true } : {} })).join('');
         return `<w:tc><w:tcPr><w:tcW w:w="${widths[ci]}" w:type="dxa"/>${shade}</w:tcPr>${paras}</w:tc>`;
       }).join('');
       return `<w:tr>${isHead ? '<w:trPr><w:tblHeader/><w:cantSplit/></w:trPr>' : '<w:trPr><w:cantSplit/></w:trPr>'}${tc}</w:tr>`;
     }).join('');
     const b = '<w:top w:val="single" w:sz="4" w:color="C9C2B5"/><w:left w:val="single" w:sz="4" w:color="C9C2B5"/><w:bottom w:val="single" w:sz="4" w:color="C9C2B5"/><w:right w:val="single" w:sz="4" w:color="C9C2B5"/><w:insideH w:val="single" w:sz="4" w:color="C9C2B5"/><w:insideV w:val="single" w:sz="4" w:color="C9C2B5"/>';
-    return `<w:tbl><w:tblPr><w:tblW w:w="${widths.reduce((a, b) => a + b, 0)}" w:type="dxa"/><w:tblBorders>${b}</w:tblBorders><w:tblLayout w:type="fixed"/><w:tblCellMar><w:top w:w="60" w:type="dxa"/><w:left w:w="100" w:type="dxa"/><w:bottom w:w="60" w:type="dxa"/><w:right w:w="100" w:type="dxa"/></w:tblCellMar></w:tblPr><w:tblGrid>${grid}</w:tblGrid>${tr}</w:tbl>` + p('', { spaceAfter: 80 });
+    return `<w:tbl><w:tblPr><w:tblW w:w="${widths.reduce((a, b) => a + b, 0)}" w:type="dxa"/><w:tblBorders>${b}</w:tblBorders><w:tblLayout w:type="fixed"/><w:tblCellMar><w:top w:w="${o.compact ? 25 : 60}" w:type="dxa"/><w:left w:w="100" w:type="dxa"/><w:bottom w:w="${o.compact ? 25 : 60}" w:type="dxa"/><w:right w:w="100" w:type="dxa"/></w:tblCellMar></w:tblPr><w:tblGrid>${grid}</w:tblGrid>${tr}</w:tbl>` + p('', { spaceAfter: 80 });
   }
 
   const STYLES = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>

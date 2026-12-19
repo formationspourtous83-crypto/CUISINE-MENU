@@ -178,7 +178,11 @@ function generatePlan(profile, startISO, seed, history) {
   const start = parseISO(startISO);
   const days = buildStructure(start, profile);
   const meat = new Set(meatDays(days, rand));
-  const compatible = RECETTES.filter(r => isCompatible(r, profile));
+  const bannis = new Set(profile.bannis || []), favoris = new Set(profile.favoris || []);
+  const compatible = RECETTES.filter(r => isCompatible(r, profile) && !bannis.has(r.id));
+  // Une recette préférée peut revenir 4 semaines après sa dernière apparition
+  const ago = id => (parseISO(startISO) - parseISO(history[id])) / 864e5;
+  const seen = id => history[id] && !(favoris.has(id) && ago(id) >= 28);
   const used = new Map();
   const usedFam = new Map();
   let lastFec = [];
@@ -189,7 +193,7 @@ function generatePlan(profile, startISO, seed, history) {
   function pick(t, wantP, date, avoidP) {
     const pool = compatible.filter(r => r.t === t);
     const okP = (r, p) => (p === 'nonviande' ? r.p !== 'viande' : r.p === p);
-    const fresh = r => !used.has(r.id) && !history[r.id];
+    const fresh = r => !used.has(r.id) && !seen(r.id);
     const season = r => inSeason(r, date);
     // Du plus exigeant au plus souple : nouveauté + saison + type de protéine d'abord
     const tiers = [
@@ -206,7 +210,7 @@ function generatePlan(profile, startISO, seed, history) {
     for (const r of cands) {
       let s = rand();
       if (used.has(r.id)) s -= 3 * used.get(r.id);
-      if (history[r.id]) s -= 2 + 3 / (1 + Math.max(0, parseISO(startISO) - parseISO(history[r.id])) / 864e5 / 30);   // plus c'est récent, plus on évite
+      if (seen(r.id)) s -= 2 + 3 / (1 + Math.max(0, parseISO(startISO) - parseISO(history[r.id])) / 864e5 / 30);   // plus c'est récent, plus on évite
       if (usedFam.has(r.fam)) s -= 1.2 * usedFam.get(r.fam);
       const fec = r.fec.split(',')[0].trim();
       if (lastFec.includes(fec)) s -= 0.7;
